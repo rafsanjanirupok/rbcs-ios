@@ -89,11 +89,11 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
         overrideUserInterfaceStyle = next.dark ? .dark : .light
         paint(next)
         guard let menus = next.menus else { return setShown(false) }
+        setShown(true) // before the tabs are made: a tab made while the bars are hidden keeps too much room at the top on iPad
         if built.map({ !$0.sameTabs(as: menus) }) ?? true { build(menus) }
         built = menus
         tab(forIdentifier: "/inbox")?.badgeValue = menus.inbox
         follow(resized: first)
-        setShown(true)
         (web.parent as? HostController)?.refresh(next)
         menuList.refresh(menus)
     }

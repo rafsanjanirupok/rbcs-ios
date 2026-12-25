@@ -30,7 +30,7 @@ final class Look: XCTestCase {
         shot("4-home")
         let top = home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)), low = home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))
         top.press(forDuration: 0.1, thenDragTo: low)
-        sleep(3)
+        sleep(12)
         shot("5-notifications")
         XCUIDevice.shared.press(.home)
         sleep(2)

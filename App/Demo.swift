@@ -28,7 +28,7 @@ import UIKit
             let item = shell.web.parent!.navigationItem, title = item.title, subtitle = item.subtitle
             item.subtitle = nil; try? await Task.sleep(for: .seconds(1)); measure("no subtitle")
             item.title = nil; try? await Task.sleep(for: .seconds(1)); measure("no title")
-            if shell.traitCollection.horizontalSizeClass == .compact { item.title = title; item.subtitle = subtitle }
+            item.title = title; item.subtitle = subtitle
             tell("allowed \(ActivityAuthorizationInfo().areActivitiesEnabled)")
             do {
                 let activity = try Activity.request(attributes: YardAttributes(), content: .init(state: state, staleDate: nil))

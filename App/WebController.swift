@@ -68,6 +68,9 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         if message.name == "rbcsPrint" { return printPage(message.body as? String ?? "RBCS") }
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         if type == "modal" { shell?.setModal(body["open"] as? Bool ?? false); return }
+        #if DEBUG
+        if Demo.on { return }
+        #endif
         guard type == "page", let data = try? JSONSerialization.data(withJSONObject: body), let page = try? JSONDecoder().decode(Page.self, from: data) else { return }
         Words.bangla = page.lang == "bn"
         shell?.show(page)
