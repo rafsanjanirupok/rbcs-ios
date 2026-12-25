@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage("live.on") private var live = true
     @AppStorage("live.kind") private var kind = Watch.Kind.both.rawValue
     @AppStorage("alerts.on") private var alerts = true
+    @AppStorage("instant.on") private var instant = true
     @State private var allowed = true
     @State private var note: String?
     @Environment(\.dismiss) private var dismiss
@@ -34,8 +35,8 @@ struct SettingsView: View {
                         .pickerStyle(.inline).labelsHidden()
                     }
                 } header: { Text(say("Live Activity", "লাইভ অ্যাক্টিভিটি")) } footer: {
-                    Text(note ?? say("Shown on the Lock Screen and in the Dynamic Island. The numbers renew every minute while the app is open. With the app closed iPhone decides when, or tap the time on the Live Activity.",
-                                     "লক স্ক্রিন ও ডাইনামিক আইল্যান্ডে দেখা যায়। অ্যাপ খোলা থাকলে প্রতি মিনিটে নতুন হিসাব আসে। অ্যাপ বন্ধ থাকলে কখন আসবে তা আইফোন ঠিক করে, অথবা লাইভ অ্যাক্টিভিটির সময়ের উপর চাপ দিন।"))
+                    Text(note ?? say("Shown on the Lock Screen and in the Dynamic Island. iPhone removes it after 8 hours. Opening the app starts it again.",
+                                     "লক স্ক্রিন ও ডাইনামিক আইল্যান্ডে দেখা যায়। ৮ ঘণ্টা পর আইফোন এটি সরিয়ে দেয়। অ্যাপ খুললে আবার চালু হয়।"))
                 }
                 Section {
                     Toggle(say("Alert for a new truck", "নতুন ট্রাক এলে সতর্কবার্তা"), isOn: $alerts)
@@ -43,9 +44,12 @@ struct SettingsView: View {
                     if alerts, !allowed {
                         Button(say("Allow notifications in Settings", "আইফোনের সেটিংসে অনুমতি দিন")) { URL(string: UIApplication.openNotificationSettingsURLString).map { openURL($0) } }
                     }
-                } header: { Text(say("Alerts", "সতর্কবার্তা")) } footer: {
-                    Text(say("While the app is closed an alert can come late. Do not swipe the app away: that stops it from checking.",
-                             "অ্যাপ বন্ধ থাকলে সতর্কবার্তা দেরিতে আসতে পারে। অ্যাপটি উপরে টেনে সরিয়ে দেবেন না, তাতে খোঁজ নেওয়া বন্ধ হয়ে যায়।"))
+                } header: { Text(say("Alerts", "সতর্কবার্তা")) }
+                Section {
+                    Toggle(say("Check every 2 seconds", "প্রতি ২ সেকেন্ডে খোঁজ নিন"), isOn: $instant)
+                } header: { Text(say("When the app is closed", "অ্যাপ বন্ধ থাকলে")) } footer: {
+                    Text(say("Uses more battery. Do not swipe the app away: that stops it, and an alert says so after 10 minutes. When this is off, news can come many minutes late.",
+                             "ব্যাটারি বেশি লাগে। অ্যাপটি উপরে টেনে সরিয়ে দেবেন না, তাতে খোঁজ নেওয়া বন্ধ হয়ে যায় এবং ১০ মিনিট পর একটি সতর্কবার্তা আসে। এটি বন্ধ রাখলে খবর অনেক মিনিট দেরিতে আসতে পারে।"))
                 }
             }
             .navigationTitle(say("Live Activity and alerts", "লাইভ অ্যাক্টিভিটি ও সতর্কবার্তা"))

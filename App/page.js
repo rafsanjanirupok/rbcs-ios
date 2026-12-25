@@ -103,6 +103,10 @@
     new MutationObserver(dialogs).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
     all('[data-inbox-count]').slice(0, 1).forEach(n => new MutationObserver(soon).observe(n, { childList: true, characterData: true, subtree: true, attributes: true }));
   }
+  // A new page comes in softly instead of jumping. Only fading: moving it would shift the bars that stand still.
+  document.addEventListener('cs:navigated', () => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (one('#live-content') || one('main'))?.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  });
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
   addEventListener('pageshow', e => { if (e.persisted) post(true); });
 
@@ -116,6 +120,7 @@
       const link = all('#sidebar-navigation a[href], .phone-navigation a[href], .account-popover a[href]').find(a => a.href === to.href);
       link ? link.click() : location.assign(to.href);
     },
+    fresh() { dispatchEvent(new Event('online')); }, // the website then looks for changes at once
     top() { scrollTo({ top: 0, behavior: 'smooth' }); },
     back() { history.back(); },
     scan() { (one('[data-scan-camera]') || one('[data-scan-open]'))?.click(); },

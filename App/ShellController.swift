@@ -9,6 +9,7 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
     private var built: Page.Menus?
     private var shown = false
     private var modal = false
+    private let touch = UISelectionFeedbackGenerator()
     private var cover: UIView?
     private lazy var menuPage = HostController(shell: self)
     private lazy var menuList = MenuController(shell: self)
@@ -170,6 +171,7 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
     /// Only called for a real tap, on the open tab too (then the page returns to its start or scrolls to its top).
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
         guard !modal else { return false }
+        touch.selectionChanged()
         switch tab.identifier {
         case Self.scan:
             // The scanner is a sheet of the page, so the page must be in sight.

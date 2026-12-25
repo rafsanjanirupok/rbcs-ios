@@ -3,3 +3,4 @@ RBCS.xcodeproj/
 build/
 out/
 .DS_Store
+*.ipa

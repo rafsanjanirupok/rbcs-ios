@@ -37,7 +37,8 @@ targets:
         LSRequiresIPhoneOS: true
         NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [com.rafsanjanirupok.rbcs.refresh]
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, audio]
+        CADisableMinimumFrameDurationOnPhone: true
         NSCameraUsageDescription: Scan the barcodes of slips, and take photos for RBCS records. স্লিপের বারকোড স্ক্যান ও ছবি তোলার জন্য।
         NSMicrophoneUsageDescription: Record voice messages in the RBCS inbox. ইনবক্সে ভয়েস মেসেজ রেকর্ডের জন্য।
         NSPhotoLibraryAddUsageDescription: Save pictures you download from RBCS. RBCS থেকে নামানো ছবি রাখার জন্য।
