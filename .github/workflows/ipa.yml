@@ -1,6 +1,7 @@
 # Builds the unsigned IPA. Nothing secret is needed: it is signed when it is installed.
 name: ipa
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore: [ci/**, .github/workflows/look.yml]
