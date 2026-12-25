@@ -1,0 +1,45 @@
+# Builds the unsigned IPA. Nothing secret is needed: it is signed when it is installed.
+name: ipa
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ipa:
+    # The newest Xcode is preferred (ipa-27: fills the iPhone Duo's screen); the others build spares.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: xcode-27, xcode: Xcode_27.2, name: ipa-27 }
+          - { on: macos-latest, xcode: Xcode_26.6, name: ipa-26 }
+          - { on: macos-26-intel, xcode: Xcode_26.6, name: ipa-26-intel }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -euo pipefail
+          brew install xcodegen > brew.log 2>&1 || { tail -20 brew.log; exit 1; }
+          xcodegen generate
+          xcodebuild -project RBCS.xcodeproj -scheme RBCS -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO > build.log 2>&1 \
+            || { grep -E "error:|BUILD FAILED" build.log | sort -u | head -60; tail -15 build.log; exit 1; }
+          grep -E "warning:" build.log | sort -u | head -30 || true
+          APP=build/Build/Products/Release-iphoneos/RBCS.app
+          EXT="$APP/PlugIns/RBCSWidget.appex"
+          show() { /usr/libexec/PlistBuddy -c "Print $1" "$APP/Info.plist"; }
+          for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTSDKName MinimumOSVersion UIDeviceFamily CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName BGTaskSchedulerPermittedIdentifiers UIApplicationSceneManifest; do show "$key"; done
+          test "$(show NSSupportsLiveActivities)" = true
+          test -s "$APP/page.js" && test -s "$APP/print.js" && test -s "$APP/Assets.car"
+          # Without these the button on the Lock Screen does nothing.
+          ls -d "$APP/Metadata.appintents" "$EXT/Metadata.appintents"
+          xcrun assetutil --info "$APP/Assets.car" | grep -E '"(Name|AssetType)"' | sort | uniq -c
+          mkdir -p out/Payload && cp -R "$APP" out/Payload/ && (cd out && zip -qry -9 RBCS.ipa Payload)
+          ls -lh out/RBCS.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: out/RBCS.ipa, retention-days: 14, compression-level: 0 }

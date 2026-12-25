@@ -1,0 +1,64 @@
+name: RBCS
+options:
+  bundleIdPrefix: com.rafsanjanirupok
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: "NO"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  RBCS:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies: [{ target: RBCSWidget }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rafsanjanirupok.rbcs
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/App.plist
+      properties:
+        CFBundleDisplayName: RBCS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [bn, en]
+        CFBundleURLTypes: [{ CFBundleURLName: com.rafsanjanirupok.rbcs, CFBundleURLSchemes: [rbcs] }]
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers: [com.rafsanjanirupok.rbcs.refresh]
+        UIBackgroundModes: [fetch]
+        NSCameraUsageDescription: Scan the barcodes of slips, and take photos for RBCS records. স্লিপের বারকোড স্ক্যান ও ছবি তোলার জন্য।
+        NSMicrophoneUsageDescription: Record voice messages in the RBCS inbox. ইনবক্সে ভয়েস মেসেজ রেকর্ডের জন্য।
+        NSPhotoLibraryAddUsageDescription: Save pictures you download from RBCS. RBCS থেকে নামানো ছবি রাখার জন্য।
+        UILaunchScreen: { UIColorName: Launch, UIImageName: LaunchMark }
+        UIRequiredDeviceCapabilities: [arm64]
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - { UISceneConfigurationName: Default Configuration, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate }
+  RBCSWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rafsanjanirupok.rbcs.widget
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: RBCS_WIDGET
+    info:
+      path: Generated/Widget.plist
+      properties:
+        CFBundleDisplayName: RBCS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
