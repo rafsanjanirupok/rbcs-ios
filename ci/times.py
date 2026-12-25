@@ -14,3 +14,6 @@ for c in closed:
     end = min([o for o in opened if o > c] or [asked[-1]])
     inside = [t for t in asked if c <= t <= end]
     if len(inside) > 1: print(f"closed for {end - c:.0f} s: {len(inside)} checks, longest pause {max(b - a for a, b in zip(inside, inside[1:])):.1f} s")
+still = [(float(l[0]), l[2].strip()) for l in lines if l[1] == "stood"]
+print("stood still (seconds after opening, how long):", [(round(a - min(opened), 1), w.split()[-1]) for a, w in still])
+print("start:", [(round(float(l[0]) - min(opened), 1), l[1]) for l in lines if l[1] in ("asking", "answered")])

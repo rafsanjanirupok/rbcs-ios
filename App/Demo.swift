@@ -27,6 +27,21 @@ private nonisolated(unsafe) var crashFile: Int32 = -1
         }
     }
 
+    /// Writes down every time the drawing thread stood still for more than half a second.
+    static func pulse() {
+        guard on else { return }
+        Thread.detachNewThread {
+            while true {
+                let asked = Date.now
+                DispatchQueue.main.async {
+                    let late = Date.now.timeIntervalSince(asked)
+                    if late > 0.5 { MainActor.assumeIsolated { tell(String(format: "stood still %.1f", late)) } }
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+    }
+
     static func tell(_ text: String) {
         guard let path = set["RBCS_OUT"] else { return }
         let old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""

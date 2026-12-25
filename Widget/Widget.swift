@@ -8,6 +8,14 @@ struct RBCSWidgets: WidgetBundle {
 }
 
 private typealias Now = YardAttributes.ContentState
+/// The Lock Screen and the island draw our text themselves: they know Kalpurush by its name only, not as the stand-in
+/// font that the app uses. So Bangla asks for it by name here, or it would be measured in one font and drawn in another.
+private func face(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, _ bangla: Bool) -> Font {
+    let size = UIFont.preferredFont(forTextStyle: style).pointSize
+    return bangla ? .custom("Kalpurush", fixedSize: size) : Font(UIFont.systemFont(ofSize: size, weight: weight) as CTFont).monospacedDigit()
+}
+private func isBangla(_ text: String) -> Bool { text.unicodeScalars.contains { (0x0964...0x09FF).contains($0.value) } }
+
 private let leaf = Color(red: 0.42, green: 0.84, blue: 0.62)
 
 private extension YardAttributes.ContentState {
@@ -32,7 +40,7 @@ struct YardLiveActivity: Widget {
             let now = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(now.unit, systemImage: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").font(face(.headline)).foregroundStyle(leaf).padding(.leading, 4)
+                    Label(now.unit, systemImage: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").font(face(.headline, .semibold, isBangla(now.unit))).foregroundStyle(leaf).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) { Refresh(now: now, old: context.isStale).padding(.trailing, 4) }
                 DynamicIslandExpandedRegion(.bottom) { Numbers(now: now).padding(.horizontal, 8).environment(\.locale, now.locale) }
@@ -41,9 +49,9 @@ struct YardLiveActivity: Widget {
             } compactTrailing: {
                 Group {
                     if let yard = now.yard { Text(now.count(yard.inside)) } else if let sacks = now.sacks { Text("↓\(now.count(sacks.received))") }
-                }.font(face(.body, .semibold)).monospacedDigit().foregroundStyle(leaf).contentTransition(.numericText())
+                }.font(face(.body, .semibold, now.bangla)).foregroundStyle(leaf).contentTransition(.numericText())
             } minimal: {
-                if let yard = now.yard { Text(now.count(yard.inside)).font(face(.body, .bold)).foregroundStyle(leaf) } else { Image(systemName: "shippingbox.fill").foregroundStyle(leaf) }
+                if let yard = now.yard { Text(now.count(yard.inside)).font(face(.body, .bold, now.bangla)).foregroundStyle(leaf) } else { Image(systemName: "shippingbox.fill").foregroundStyle(leaf) }
             }
             .keylineTint(leaf)
             .widgetURL(now.page)
@@ -57,8 +65,8 @@ private struct Head: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").foregroundStyle(.tint)
-            Text(now.yard != nil ? now.say("Trucks in the yard", "ভিতরে থাকা ট্রাক") : now.say("Sacks today", "আজকের বস্তা")).font(face(.headline))
-            Text(now.unit).font(face(.subheadline)).foregroundStyle(.secondary)
+            Text(now.yard != nil ? now.say("Trucks in the yard", "ভিতরে থাকা ট্রাক") : now.say("Sacks today", "আজকের বস্তা")).font(face(.headline, .regular, now.bangla))
+            Text(now.unit).font(face(.subheadline, .regular, isBangla(now.unit))).foregroundStyle(.secondary)
             Spacer(minLength: 4)
             Refresh(now: now, old: old)
         }.lineLimit(1).tint(.green)
@@ -74,7 +82,7 @@ private struct Refresh: View {
             HStack(spacing: 4) {
                 Image(systemName: old ? "exclamationmark.arrow.circlepath" : "arrow.clockwise")
                 Text(now.updated, style: .time).environment(\.locale, now.locale).environment(\.timeZone, TimeZone(identifier: "Asia/Dhaka")!)
-            }.font(face(.caption1, .medium)).monospacedDigit()
+            }.font(face(.caption1, .medium, now.bangla))
         }
         .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(old ? .orange : .secondary)
         .accessibilityLabel(now.say("Update now", "এখনই হালনাগাদ করুন"))
@@ -94,16 +102,16 @@ private struct Numbers: View {
                 }
                 if let plate = now.plate, let since = now.since {
                     HStack(spacing: 6) {
-                        Text(plate).font(face(.subheadline, .semibold))
+                        Text(plate).font(face(.subheadline, .semibold, isBangla(plate)))
                         if let state = now.state { Text(state).foregroundStyle(.secondary) }
                         Spacer(minLength: 4)
                         // The system counts this by itself, so it runs without the app. After a day, days say more than hours.
                         if now.updated.timeIntervalSince(since) < 86_400 {
-                            Text(since, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 80, alignment: .trailing)
+                            Text(since, style: .timer).multilineTextAlignment(.trailing).frame(maxWidth: 80, alignment: .trailing)
                         } else {
                             Text(since, style: .relative).multilineTextAlignment(.trailing).frame(maxWidth: 130, alignment: .trailing)
                         }
-                    }.font(face(.subheadline)).lineLimit(1).minimumScaleFactor(0.8)
+                    }.font(face(.subheadline, .regular, now.bangla)).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             if let sacks = now.sacks {
@@ -119,7 +127,7 @@ private struct Numbers: View {
                         Label(now.count(sacks.released), systemImage: "arrow.up").foregroundStyle(.orange)
                         Spacer(minLength: 4)
                         Text("\(now.say("In store", "মজুত")) \(now.count(sacks.stock))").foregroundStyle(.secondary)
-                    }.font(face(.subheadline, .medium)).monospacedDigit().lineLimit(1).labelStyle(.titleAndIcon)
+                    }.font(face(.subheadline, .medium, now.bangla)).lineLimit(1).labelStyle(.titleAndIcon)
                 }
             }
         }
@@ -127,8 +135,8 @@ private struct Numbers: View {
 
     private func figure(_ n: Int, _ name: String, _ colour: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(now.count(n)).font(face(.title1, .bold)).monospacedDigit().foregroundStyle(colour).contentTransition(.numericText())
-            Text(name).font(face(.caption1)).foregroundStyle(.secondary)
+            Text(now.count(n)).font(face(.title1, .bold, now.bangla)).foregroundStyle(colour).contentTransition(.numericText())
+            Text(name).font(face(.caption1, .regular, now.bangla)).foregroundStyle(.secondary)
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

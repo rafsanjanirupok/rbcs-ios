@@ -397,7 +397,7 @@ struct FieldView: View {
         HStack {
             if let now {
                 DatePicker("", selection: Binding { now } set: { f.set(n, maker.string(from: $0)) }, displayedComponents: parts).labelsHidden()
-                    .environment(\.locale, Locale(identifier: Words.bangla ? "bn_BD" : "en_GB")).environment(\.calendar, Calendar(identifier: .gregorian))
+                    .environment(\.locale, Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en_GB")).environment(\.calendar, Calendar(identifier: .gregorian))
                 Spacer()
                 if !d["r"].on { Button { f.set(n, "") } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(Press()).accessibilityLabel(say("Clear", "মুছুন")) }
             } else {
@@ -409,7 +409,7 @@ struct FieldView: View {
 
     private var month: some View {
         let calendar = Calendar(identifier: .gregorian), maker = Self.maker("yyyy-MM"), name = Self.maker("LLLL yyyy")
-        name.locale = Locale(identifier: Words.bangla ? "bn_BD" : "en_GB")
+        name.locale = Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en_GB")
         var all = (-36...12).reversed().compactMap { calendar.date(byAdding: .month, value: $0, to: .now) }.map { (maker.string(from: $0), name.string(from: $0)) }
         let now = f.text[n] ?? ""
         if !now.isEmpty, !all.contains(where: { $0.0 == now }) { all.insert((now, now), at: 0) }
@@ -537,7 +537,7 @@ struct FilterView: View {
                     }.padding(.horizontal, 13).frame(minHeight: 42).background(Color.fill, in: .capsule)
                 }
                 if main == nil || fields.count > 1 {
-                    Button { more = true } label: { HStack(spacing: 5) { Image(systemName: "line.3.horizontal.decrease"); if main == nil { Text(say("Filter", "ফিল্টার")) }; if used > 0 { Text(used.formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD" : "en")))) } } }
+                    Button { more = true } label: { HStack(spacing: 5) { Image(systemName: "line.3.horizontal.decrease"); if main == nil { Text(say("Filter", "ফিল্টার")) }; if used > 0 { Text(used.formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en")))) } } }
                         .buttonStyle(Pill()).accessibilityLabel(say("Filter", "ফিল্টার"))
                 }
             }

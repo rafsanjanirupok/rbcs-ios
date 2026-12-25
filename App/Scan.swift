@@ -196,6 +196,6 @@ struct PocketSheet: View {
             .task { do { j = try await Site.shared.json("/stock-flows/pocket?location_id=\(Site.escape(id))") } catch { problem = Model.words(error) } }
         }
     }
-    private func number(_ v: J) -> String { v.has ? v.i.formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD" : "en_IN"))) : "—" }
+    private func number(_ v: J) -> String { v.has ? v.i.formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en_IN"))) : "—" }
     private func fact(_ l: String, _ v: J) -> some View { Fact(f: J(["l": l, "v": number(v)])) }
 }

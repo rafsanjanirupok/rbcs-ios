@@ -35,7 +35,7 @@ struct RootView: View {
             Tab(say("Inbox", "ইনবক্স"), systemImage: "tray.fill", value: Place.inbox) { stack(.inbox) { PageScreen(path: "/inbox", root: true) } }.badge(model.unread)
             Tab(say("Scan", "স্ক্যান"), systemImage: "barcode.viewfinder", value: Place.scan) { stack(.scan) { ScanScreen(live: model.place == .scan) } }
             Tab(say("Menu", "মেনু"), systemImage: "line.3.horizontal", value: Place.menu) { stack(.menu) { MenuScreen() } }
-        }.tabBarMinimizeBehavior(.onScrollDown)
+        }.tabBarMinimizeBehavior(.never) // the menu is always in reach
     }
 
     private var wide: some View {

@@ -49,7 +49,13 @@ enum Place: String, Hashable, CaseIterable { case home, work, inbox, scan, menu 
             stage = .open
         }
         do {
+            #if DEBUG
+            Demo.tell("asking")
+            #endif
             _ = try await load("/")
+            #if DEBUG
+            Demo.tell("answered")
+            #endif
             stage = .open
             ready()
         } catch {

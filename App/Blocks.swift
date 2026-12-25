@@ -523,7 +523,7 @@ struct TitleBlock: View {
         return f
     }()
     static func clock(_ date: Date) -> String {
-        maker.locale = Locale(identifier: Words.bangla ? "bn_BD" : "en_US")
+        maker.locale = Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en_US")
         maker.dateFormat = Words.bangla ? "h:mm:ss B" : "h:mm:ss a"
         return maker.string(from: date)
     }

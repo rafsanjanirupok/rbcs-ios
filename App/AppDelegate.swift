@@ -50,6 +50,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: scene)
         #if DEBUG
         Demo.listen()
+        Demo.pulse()
         #endif
         Model.shared.wanted = Self.page(connectionOptions.urlContexts) ?? (connectionOptions.notificationResponse == nil ? nil : Watch.shared.yardPage)
         window?.rootViewController = UIHostingController(rootView: RootView())

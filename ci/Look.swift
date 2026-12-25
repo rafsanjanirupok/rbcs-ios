@@ -31,8 +31,12 @@ final class Look: XCTestCase {
         shot("02-home-lower")
         app.swipeDown()
         app.swipeDown()
-        if app.tabBars.buttons["কাজ"].exists || app.buttons["কাজ"].exists { tap("কাজ"); shot("03-work") }
-        if tap("গেট এন্ট্রি করুন", exact: false) { sleep(1); shot("04-gate-form"); close() }
+        if app.tabBars.buttons["কাজ"].exists || app.buttons["কাজ"].exists {
+            tap("কাজ"); shot("03-work")
+            if tap("গেট এন্ট্রি করুন", exact: false) { sleep(1); shot("04-gate-form"); close() }
+        } else { // the side menu of a wide screen
+            tap("গেট ও আলু জমা", exact: false); tap("গেট এন্ট্রি", exact: false)
+        }
         shot("05-gate")
         app.swipeUp()
         sleep(1)
