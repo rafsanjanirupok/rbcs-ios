@@ -11,7 +11,7 @@ struct RootView: View {
             switch model.stage {
             case .starting: Starting()
             case .signIn: SignIn().transition(.opacity)
-            case .web: WebScreen(path: "/", whole: true).ignoresSafeArea(edges: .bottom)
+            case .web: WebScreen(path: "/", whole: true)
             case .open: if width == .compact { tabs } else { wide }
             }
         }
@@ -116,10 +116,7 @@ struct PageScreen: View {
         self.path = path
         self.title = title
         self.root = root
-        // The last copy is there with the first picture, so a page never opens empty when it was seen before.
-        let desk = Desk(Model.key(path))
-        if let page = Model.shared.ready(path) { desk.show(page) }
-        _desk = State(wrappedValue: desk)
+        _desk = State(wrappedValue: Desk(Model.key(path)))
     }
 
     var body: some View {
@@ -139,6 +136,8 @@ struct PageScreen: View {
             Button(say("Cancel", "বাতিল"), role: .cancel) {}
         }
         .onAppear {
+            // The last copy is there with the first picture, so a page never opens empty when it was seen before.
+            if desk.page == nil, let page = model.ready(desk.path) { desk.show(page) }
             desk.turn = { to in
                 desk.path = Model.key(to)
                 if let page = model.ready(to) { desk.show(page) }

@@ -229,7 +229,7 @@ struct WebScreen: View {
     @MainActor final class Holder { weak var web: WebController?; var busy = false }
 
     var body: some View {
-        Sheet(path: path, holder: page) { to in if !whole { follow(to) } }
+        Sheet(path: path, holder: page) { to in if !whole { follow(to) } }.ignoresSafeArea()
             .toolbar { if print { ToolbarItem(placement: .topBarTrailing) { Button(say("Print", "ছাপান"), systemImage: "printer") { page.web?.printPage("RBCS") } } } }
     }
 
