@@ -1,9 +1,10 @@
 import BackgroundTasks
+import SwiftUI
 import UIKit
 import UserNotifications
 
-/// RBCS Cold Storage for iPhone, iPad and iPhone Duo: the live website (rbcs.rafsanjanirupok.com) under Apple's own glass
-/// menus, with a Live Activity. The app holds no business data; everybody signs in with their own RBCS account.
+/// RBCS Cold Storage for iPhone, iPad and iPhone Duo: every screen drawn by the app itself, with the live
+/// website's (rbcs.rafsanjanirupok.com) own order, words and rights. Everybody signs in with their own RBCS account.
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     private static let check = "com.rafsanjanirupok.rbcs.refresh"
@@ -36,27 +37,35 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainActor.run { UIApplication.shared.connectedScenes.compactMap { $0.delegate as? SceneDelegate }.first?.shell.open("/gate") }
+        await MainActor.run { Model.shared.jump(Watch.shared.yardPage ?? "/dashboard") }
     }
 }
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    let shell = ShellController()
+    private var themes: NSKeyValueObservation?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         window = UIWindow(windowScene: scene)
-        shell.web.start = Self.page(connectionOptions.urlContexts) ?? (connectionOptions.notificationResponse == nil ? "/" : "/gate")
-        window?.rootViewController = shell
-        window?.makeKeyAndVisible()
         #if DEBUG
-        Demo.run(shell)
+        Demo.listen()
         #endif
+        Model.shared.wanted = Self.page(connectionOptions.urlContexts) ?? (connectionOptions.notificationResponse == nil ? nil : Watch.shared.yardPage)
+        window?.rootViewController = UIHostingController(rootView: RootView())
+        window?.tintColor = .brand
+        themes = UserDefaults.standard.observe(\.theme, options: [.initial, .new]) { [weak self] store, _ in
+            let style: UIUserInterfaceStyle = ["light": .light, "dark": .dark][store.theme ?? ""] ?? .unspecified
+            Task { @MainActor in
+                guard let window = self?.window, window.overrideUserInterfaceStyle != style else { return }
+                UIView.transition(with: window, duration: 0.3, options: [.transitionCrossDissolve, .allowUserInteraction]) { window.overrideUserInterfaceStyle = style }
+            }
+        }
+        window?.makeKeyAndVisible()
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        if let page = Self.page(URLContexts) { shell.open(page) }
+        if let page = Self.page(URLContexts) { Model.shared.jump(page) }
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
@@ -74,7 +83,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         Demo.tell("opened")
         #endif
         Awake.shared.set(false)
-        Watch.shared.changed = { [weak self] in self?.shell.web.run("fresh") }
+        Watch.shared.changed = { Model.shared.changed() }
         Watch.shared.start()
         Task { await Watch.shared.refresh() }
     }
@@ -85,3 +94,5 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         return ["gate": Watch.shared.yardPage ?? "/", "dashboard": "/dashboard"][url.host() ?? ""]
     }
 }
+
+private extension UserDefaults { @objc dynamic var theme: String? { string(forKey: "theme") } }

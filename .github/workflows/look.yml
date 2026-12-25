@@ -25,7 +25,6 @@ jobs:
           brew install xcodegen > brew.log 2>&1; xcodegen generate
           /usr/libexec/PlistBuddy -c 'Add NSAppTransportSecurity dict' -c 'Add NSAppTransportSecurity:NSAllowsLocalNetworking bool true' Generated/App.plist # the pretend yard
           xcodebuild build-for-testing -project RBCS.xcodeproj -scheme Look -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule > build.log 2>&1 || { grep error: build.log | sort -u | head -20; tail -5 build.log; exit 1; }
-          export TEST_RUNNER_DEMO="$(cat ci/demo.json)"
           one() { # <folder> <device>
             ID=$(xcrun simctl list devices available | grep -E "$2 \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
             mkdir -p "shots/$1"; export TEST_RUNNER_SHOTS="$PWD/shots/$1"
@@ -33,7 +32,7 @@ jobs:
             python3 ci/site.py "shots/$1/site.txt" & SITE=$!
             xcodebuild test-without-building -project RBCS.xcodeproj -scheme Look -destination "id=$ID" -derivedDataPath build > "shots/$1/test.txt" 2>&1
             grep -E "error:|Executed|passed|failed" "shots/$1/test.txt" | sort -u | head
-            kill $SITE; grep insets "shots/$1/out.txt"; python3 ci/times.py "shots/$1/site.txt" "shots/$1/out.txt" | tee "shots/$1/times.txt"
+            kill $SITE; python3 ci/times.py "shots/$1/site.txt" "shots/$1/out.txt" | tee "shots/$1/times.txt"
             echo "-- crash"; head -40 "shots/$1/out.txt.crash"
             xcrun simctl shutdown "$ID"
           }

@@ -14,13 +14,6 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
 
-    static func sheet() -> UIViewController {
-        let sheet = UIHostingController(rootView: SettingsView())
-        sheet.sheetPresentationController?.detents = [.medium(), .large()]
-        sheet.sheetPresentationController?.prefersGrabberVisible = true
-        return sheet
-    }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -57,7 +50,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(role: .close) { dismiss() } } }
         }
-        .tint(Color(uiColor: .brand))
+        .tint(.brand)
         .onChange(of: live) { renew() }
         .onChange(of: kind) { renew() }
         .onChange(of: alerts) { if alerts { Task { await Watch.shared.ask(); await look() } } }

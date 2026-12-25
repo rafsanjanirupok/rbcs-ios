@@ -1,7 +1,6 @@
 import ActivityKit
 import UIKit
 import UserNotifications
-import WebKit
 
 /// Reads the truck yard and today's sacks with the signed-in person's own session, and shows them in the Live Activity
 /// and in alerts. It only ever reads, and it asks the way the website's own live update does: that never keeps a
@@ -9,11 +8,7 @@ import WebKit
 @MainActor final class Watch {
     enum Kind: String { case both, trucks, sacks }
     static let shared = Watch()
-    #if DEBUG
-    private static let site = Demo.on ? Demo.site : "https://\(WebController.host)"
-    #else
-    private static let site = "https://\(WebController.host)"
-    #endif
+    private static let site = Site.address
 
     private let store = UserDefaults.standard
     private var working: Task<Bool, Never>?
@@ -46,11 +41,10 @@ import WebKit
 
     // MARK: From the page
 
-    func signedIn(_ page: Page, _ menus: Page.Menus) {
-        guard let next = menus.scope else { return }
-        store.set(menus.unit, forKey: "unit")
-        store.set(["/gate", "/storekeeper"].first(where: menus.has), forKey: "yardPage")
-        store.set(menus.has("/dashboard"), forKey: "sacksPage")
+    func signedIn(scope next: String, unit: String, can: (String) -> Bool) {
+        store.set(unit, forKey: "unit")
+        store.set(["/gate", "/storekeeper"].first(where: can), forKey: "yardPage")
+        store.set(can("/dashboard"), forKey: "sacksPage")
         guard next != scope else { return }
         scope = next
         revision = nil
@@ -104,8 +98,8 @@ import WebKit
         }
         guard scope == asked else { return true }
         if code == 401 || code == 409 {
-            // On the screen the page itself says so and the menus follow it.
-            if UIApplication.shared.applicationState == .background { await lapsed() }
+            // On the screen the app asks the page again, and is then shown the sign-in or the other unit.
+            if UIApplication.shared.applicationState == .background { await lapsed() } else { changed() }
             return true
         }
         guard code == 200, let now = (try? JSONDecoder().decode([String: String].self, from: data))?["revision"] else { return false }
@@ -201,9 +195,7 @@ import WebKit
 
     private func ask(_ url: URL, _ scope: String) async -> (Data, Int)? {
         let now = Date.now
-        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies().filter {
-            $0.domain.trimmingCharacters(in: ["."]) == WebController.host && ($0.expiresDate.map { $0 > now } ?? true)
-        }
+        let cookies = Site.cookies.filter { $0.expiresDate.map { $0 > now } ?? true }
         #if !DEBUG
         guard !cookies.isEmpty else { return nil }
         #endif

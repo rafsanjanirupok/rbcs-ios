@@ -3,15 +3,14 @@ import UIKit
 
 private nonisolated(unsafe) var crashFile: Int32 = -1
 
-/// Only in the build that GitHub's robot opens, never in the IPA: made-up menus and a pretend yard, since nobody signs
-/// in there.
+/// Only in the build that GitHub's robot opens, never in the IPA: it asks a pretend website with made-up trucks and names.
 @MainActor enum Demo {
     private static let set = ProcessInfo.processInfo.environment
     static let on = set["RBCS_DEMO"] != nil
     static let site = "http://127.0.0.1:8955"
 
     /// Writes down why the app stopped, if it does.
-    private static func listen() {
+    static func listen() {
         guard let path = set["RBCS_OUT"] else { return }
         crashFile = open(path + ".crash", O_WRONLY | O_CREAT | O_APPEND, 0o644)
         NSSetUncaughtExceptionHandler { e in
@@ -25,19 +24,6 @@ private nonisolated(unsafe) var crashFile: Int32 = -1
                 signal(kind, SIG_DFL)
                 raise(kind)
             }
-        }
-    }
-
-    static func run(_ shell: ShellController) {
-        listen()
-        guard let text = set["RBCS_DEMO"], let page = try? JSONDecoder().decode(Page.self, from: Data(text.utf8)), let menus = page.menus else { return }
-        Task {
-            try? await Task.sleep(for: .seconds(6))
-            Words.bangla = page.lang == "bn"
-            shell.show(page)
-            Watch.shared.signedIn(page, menus)
-            try? await Task.sleep(for: .seconds(2))
-            tell("insets view \(shell.view.bounds.size) safe \(shell.web.view.safeAreaInsets) bar \(shell.web.navigationController?.navigationBar.frame ?? .zero)")
         }
     }
 

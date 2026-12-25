@@ -1,10 +1,13 @@
+import SwiftUI
 import UIKit
 import WebKit
 
-/// The one web page view of the app. It opens RBCS only; every other address goes to Safari.
+/// The few pages that are still the website's own: slips to print, the inbox and the drag-and-drop stock screens. It opens
+/// RBCS only; every other address goes to Safari.
 final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    static let host = "rbcs.rafsanjanirupok.com"
-    weak var shell: ShellController?
+    static let host = Site.host
+    /// Called when the page has moved to another address of the website, with the message it shows, if any.
+    var moved: (String) -> Void = { _ in }
     private(set) var webView: WKWebView?
     var start = "/"
     private var bar: UIStatusBarStyle = .default
@@ -17,7 +20,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     override func loadView() {
         let set = WKWebViewConfiguration()
-        set.applicationNameForUserAgent = "RBCSApp/1"
+        set.applicationNameForUserAgent = "RBCSApp/2"
         set.allowsInlineMediaPlayback = true
         let ears = Ears(self)
         // The menus' script runs in the app's own world: scripts of the page can neither see nor call it.
@@ -35,7 +38,8 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         page.scrollView.refreshControl = pull
         webView = page
         view = page
-        load(start)
+        let start = start
+        Task { await Site.shared.toWeb(); load(start) }
     }
 
     private static func script(_ name: String) -> String {
@@ -67,14 +71,9 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         guard from.isMainFrame, from.securityOrigin.protocol == "https", from.securityOrigin.host == Self.host else { return }
         if message.name == "rbcsPrint" { return printPage(message.body as? String ?? "RBCS") }
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
-        if type == "modal" { shell?.setModal(body["open"] as? Bool ?? false); return }
-        #if DEBUG
-        if Demo.on { return }
-        #endif
-        guard type == "page", let data = try? JSONSerialization.data(withJSONObject: body), let page = try? JSONDecoder().decode(Page.self, from: data) else { return }
-        Words.bangla = page.lang == "bn"
-        shell?.show(page)
-        if let menus = page.menus { Watch.shared.signedIn(page, menus) } else if page.path == "/login" { Watch.shared.signedOut() }
+        if type == "modal" { return }
+        guard type == "page", let path = body["path"] as? String else { return }
+        moved(path)
     }
 
     // MARK: Where it may go
@@ -102,12 +101,10 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         if ["https", "http", "mailto", "tel", "whatsapp"].contains(url.scheme) { UIApplication.shared.open(url) }
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { shell?.setModal(false) }
-
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded = true
         webView.scrollView.refreshControl?.endRefreshing()
-        shell?.uncover()
+        Task { await Site.shared.fromWeb() }
     }
 
     /// The barcode scanner and voice messages of RBCS; iOS itself has already asked for the camera or microphone.
@@ -122,7 +119,6 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         let e = error as NSError
         // Cancelled by the next tap, sent to Safari, or turned into a download.
         guard !(e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled), !(e.domain == "WebKitErrorDomain" && e.code == 102) else { return }
-        shell?.uncover()
         let target = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL
         let title = say("Not connected", "সংযোগ নেই"), text = say("Check the internet and try again.", "ইন্টারনেট দেখে আবার চেষ্টা করুন।"), again = say("Try again", "আবার চেষ্টা করুন")
         if loaded { return ask(title, text, [Self.cancel, again]) { if $0 == 1, let target { self.go(target) } } }
@@ -179,7 +175,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     // MARK: Printing (slips, bills, reports): Apple's print sheet, which also saves a PDF
 
-    private func printPage(_ title: String) {
+    func printPage(_ title: String) {
         let done = { [weak self] in _ = self?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('afterprint'))", completionHandler: nil) }
         guard let webView, view.window != nil, presentedViewController == nil else { return done() }
         let sheet = UIPrintInteractionController.shared
@@ -220,6 +216,48 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         files.removeValue(forKey: ObjectIdentifier(download))
         ask(say("Not downloaded", "ফাইল নামেনি"), say("Check the internet and try again.", "ইন্টারনেট দেখে আবার চেষ্টা করুন।"), [Self.fine]) { _ in }
+    }
+}
+
+/// The website's own page inside the app. When it moves on to a page the app draws itself, the app takes over.
+struct WebScreen: View {
+    let path: String
+    var print = false, whole = false
+    @State private var page = Holder()
+    @State private var model = Model.shared
+    @Environment(\.dismiss) private var dismiss
+    @MainActor final class Holder { weak var web: WebController?; var busy = false }
+
+    var body: some View {
+        Sheet(path: path, holder: page) { to in if !whole { follow(to) } }
+            .toolbar { if print { ToolbarItem(placement: .topBarTrailing) { Button(say("Print", "ছাপান"), systemImage: "printer") { page.web?.printPage("RBCS") } } } }
+    }
+
+    private func follow(_ to: String) {
+        let plain = { (s: String) in s.components(separatedBy: CharacterSet(charactersIn: "?#")).first ?? s }
+        guard plain(to) != plain(path), !page.busy else { return }
+        if plain(to) == "/login" { model.changed(); return }
+        page.busy = true
+        Task {
+            defer { page.busy = false }
+            guard let next = try? await model.load(to), next.web == nil else { return }
+            let place = model.place, route = Route(path: to, title: next.title)
+            if model.ways[place]?.isEmpty ?? true { model.ways[place] = [route]; page.web?.load(path) } else { model.ways[place]![model.ways[place]!.count - 1] = route }
+        }
+    }
+
+    private struct Sheet: UIViewControllerRepresentable {
+        let path: String
+        let holder: Holder
+        let moved: (String) -> Void
+        func makeUIViewController(context: Context) -> WebController {
+            let c = WebController()
+            c.start = path
+            c.moved = moved
+            holder.web = c
+            return c
+        }
+        func updateUIViewController(_ c: WebController, context: Context) { c.moved = moved }
     }
 }
 
