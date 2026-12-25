@@ -4,6 +4,9 @@ options:
   deploymentTarget: { iOS: "26.0" }
   createIntermediateGroups: true
 schemes:
+  RBCS:
+    build: { targets: { RBCS: all } }
+    run: { config: Release }
   Look:
     build: { targets: { RBCS: all, Look: [test] } }
     test: { targets: [Look], config: Debug }
