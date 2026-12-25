@@ -27,6 +27,11 @@ struct Page: Decodable, Equatable {
 
         var search: Place? { groups.flatMap(\.items).first { $0.path == "/search" } }
         func has(_ path: String) -> Bool { groups.contains { $0.items.contains { $0.path == path } } }
+        /// Everything the buttons above the page hold.
+        func sameButtons(as o: Menus) -> Bool {
+            back == o.back && unit == o.unit && season == o.season && units == o.units && seasons == o.seasons && name == o.name
+                && account == o.account && signOut == o.signOut && themes == o.themes && theme == o.theme && search == o.search
+        }
         func sameTabs(as other: Menus) -> Bool { bar == other.bar && groups == other.groups && scan == other.scan && menu == other.menu }
     }
     let lang: String

@@ -36,7 +36,8 @@ jobs:
           show() { /usr/libexec/PlistBuddy -c "Print $1" "$APP/Info.plist"; }
           for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTSDKName MinimumOSVersion UIDeviceFamily CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName BGTaskSchedulerPermittedIdentifiers UIApplicationSceneManifest; do show "$key"; done
           test "$(show NSSupportsLiveActivities)" = true
-          test -s "$APP/page.js" && test -s "$APP/print.js" && test -s "$APP/Assets.car"
+          test -s "$APP/page.js" && test -s "$APP/print.js" && test -s "$APP/Assets.car" && test -s "$APP/Kalpurush.ttf" && test -s "$EXT/Kalpurush.ttf"
+          ! strings "$APP/RBCS" | grep -q RBCS_DEMO # nothing of the robot test
           # Without these the button on the Lock Screen does nothing.
           ls -d "$APP/Metadata.appintents" "$EXT/Metadata.appintents"
           xcrun assetutil --info "$APP/Assets.car" | grep -E '"(Name|AssetType)"' | sort | uniq -c

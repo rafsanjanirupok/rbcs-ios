@@ -55,9 +55,9 @@ final class MenuController: UICollectionViewController, UISearchResultsUpdating 
     }
 
     func refresh(_ next: Page.Menus) {
-        guard menus != next else { return }
+        let same = menus.map { $0.sameTabs(as: next) && $0.sameButtons(as: next) } ?? false
         menus = next
-        if isViewLoaded { draw() }
+        if isViewLoaded, !same { draw() }
     }
 
     func updateSearchResults(for searchController: UISearchController) { draw() }

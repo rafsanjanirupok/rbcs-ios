@@ -74,6 +74,7 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
     private func paint(_ page: Page) {
         let g = page.ground ?? []
         let colour = g.count == 3 ? UIColor(red: CGFloat(g[0]) / 255, green: CGFloat(g[1]) / 255, blue: CGFloat(g[2]) / 255, alpha: 1) : page.dark ? .black : .white
+        guard view.backgroundColor != colour else { return }
         view.backgroundColor = colour
         web.parent?.view.backgroundColor = colour
         web.webView?.underPageBackgroundColor = colour
@@ -87,7 +88,8 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
     func show(_ next: Page) {
         let first = page?.menus == nil
         page = next
-        overrideUserInterfaceStyle = next.dark ? .dark : .light
+        let look: UIUserInterfaceStyle = next.dark ? .dark : .light
+        if overrideUserInterfaceStyle != look { overrideUserInterfaceStyle = look }
         paint(next)
         guard let menus = next.menus else { return setShown(false) }
         setShown(true) // before the tabs are made: a tab made while the bars are hidden keeps too much room at the top on iPad
@@ -252,7 +254,8 @@ final class HostController: UIViewController {
     }
 
     func refresh(_ page: Page) {
-        guard drawn != page, let m = page.menus else { return }
+        // The glass buttons stay as they are from page to page: new ones would blink.
+        guard let m = page.menus, drawn?.lang != page.lang || !(drawn?.menus?.sameButtons(as: m) ?? false) else { return }
         drawn = page
         navigationItem.title = m.unit
         navigationItem.subtitle = m.season

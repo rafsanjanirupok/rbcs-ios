@@ -156,10 +156,10 @@ import WebKit
         var yard: Reader.Yard?, sacks: Reader.Sacks?
         async let yardText = (wantsYard || alerts) && yardPage != nil ? load(yardPage!, asked) : nil
         async let sacksText = wantsSacks && sacksPage ? load("/dashboard", asked) : nil
-        yard = await yardText.flatMap(Reader.yard)
+        yard = await Self.parse(yardText, Reader.yard)
         guard scope == asked, !Task.isCancelled else { return false }
         if let yard { await tell(yard) } // before anything else: seconds count
-        sacks = await sacksText.flatMap(Reader.sacks)
+        sacks = await Self.parse(sacksText, Reader.sacks)
         guard scope == asked, !Task.isCancelled else { return false }
         guard live else {
             await end()
@@ -179,6 +179,12 @@ import WebKit
             plate: truck.map { String($0.plate.prefix(24)) }, state: truck.map { String($0.state.prefix(40)) }, since: truck?.arrived,
             updated: .now, bangla: Words.bangla, unit: String(unit.prefix(16))))
         return (yard != nil || !(wantsYard || alerts) || yardPage == nil) && (sacks != nil || !wantsSacks || !sacksPage)
+    }
+
+    /// A page is long: it is read beside the thread that draws, so scrolling never catches on it.
+    private static func parse<T: Sendable>(_ html: String?, _ read: @escaping @Sendable (String) -> T?) async -> T? {
+        guard let html else { return nil }
+        return await Task.detached(priority: .userInitiated) { read(html) }.value
     }
 
     private func load(_ path: String, _ scope: String) async -> String? {
