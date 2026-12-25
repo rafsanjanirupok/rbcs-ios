@@ -35,7 +35,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [bn, en]
-        UIAppFonts: [Kalpurush.ttf]
+        UIAppFonts: [Kalpurush.ttf, RBCSBangla-Bold.ttf]
         CFBundleURLTypes: [{ CFBundleURLName: com.rafsanjanirupok.rbcs, CFBundleURLSchemes: [rbcs] }]
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
@@ -70,7 +70,7 @@ targets:
         CFBundleDisplayName: RBCS
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIAppFonts: [Kalpurush.ttf]
+        UIAppFonts: [Kalpurush.ttf, RBCSBangla-Bold.ttf]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
   # Pictures on GitHub's simulators; no part of the IPA.
   Look:

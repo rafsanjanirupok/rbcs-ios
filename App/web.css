@@ -1,0 +1,112 @@
+@media screen {
+/* iPhone styling: Apple's grouped lists, large titles, system colours, sheets. Order and information stay the website's. */
+:root{--i-bg:#f2f2f7;--i-card:#fff;--i-ink:#000;--i-2:#3c3c43b3;--i-3:#3c3c434d;--i-sep:#3c3c432e;--i-fill:#7676801f;--i-tint:#177a4c;--i-on:#fff;--i-red:#d70015;--i-orange:#b25000;--fade:#f2f2f7!important}
+:root[data-theme=dark]{--i-bg:#000;--i-card:#1c1c1e;--i-ink:#fff;--i-2:#ebebf5a6;--i-3:#ebebf54d;--i-sep:#54545899;--i-fill:#7676803d;--i-tint:#3ecf8a;--i-on:#00210f;--i-red:#ff6961;--i-orange:#ffb340;--fade:#000!important}
+html,html body.ui-refresh.ui-refresh,html body.ui-refresh.ui-refresh :is(main,.x-layer),html body.ui-refresh.ui-refresh main{background:var(--i-bg)!important;color:var(--i-ink)}
+html body.ui-refresh.ui-refresh main.main-content{padding-left:16px!important;padding-right:16px!important}
+
+/* Large titles */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.page-heading,.rb-head){background:none!important;border:0!important;box-shadow:none!important;padding:4px 4px 0!important;margin:0 0 14px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.page-heading,.rb-head) h1,html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-hero h1{font-size:33px!important;line-height:1.22!important;font-weight:700!important;letter-spacing:0!important;color:var(--i-ink)!important;padding:0!important;margin:0!important;border:0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.page-heading,.rb-head) h1::before{content:none!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.page-heading,.rb-head) :is(p,summary){color:var(--i-2)!important;font-size:15px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-hero{background:none!important;border:0!important;box-shadow:none!important;padding:4px 4px 2px!important;min-height:0!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-hero::before,html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-hero::after{content:none!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-hero :is(p,p span,.dash-date,.dash-sub,.dash-clock,.icon){color:var(--i-2)!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;font-size:15px!important}
+
+/* Cards become inset grouped sections */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.panel,.rb-card,.dash-kpi,.rb-stat,.summary-card,.gate-scan-card,.wk-task,.wk-group,.dash-chamber,.empty-state){background:var(--i-card)!important;border:0!important;box-shadow:none!important;border-radius:26px!important;color:var(--i-ink)}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.panel,.rb-card,.dash-kpi,.rb-stat,.summary-card,.gate-scan-card,.wk-task)::before,html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.panel,.rb-card,.dash-kpi,.rb-stat,.summary-card,.gate-scan-card,.wk-task)::after{content:none!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.panel-heading,.rb-card-head){background:none!important;border:0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.panel,.rb-card) :is(h2,h3){font-size:20px!important;font-weight:700!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .rb-card .rb-card,html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-chamber{background:var(--i-fill)!important;border-radius:18px!important}
+
+/* Figures, like widgets */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.dash-kpi,.rb-stat,.summary-card){padding:14px 16px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.dash-kpi-label,.rb-stat-label,.dash-kpi-note,.rb-stat-note){color:var(--i-2)!important;font-size:14px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.dash-kpi-value,.rb-stat-value,.summary-card strong){font-size:25px!important;font-weight:700!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .is-warn:is(.dash-kpi,.rb-stat) :is(.dash-kpi-value,.rb-stat-value){color:var(--i-orange)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.dash-kpi-link,.dash-inline-link,.rb-card-head a){color:var(--i-tint)!important;font-size:15px!important;font-weight:400!important;background:none!important;border:0!important}
+
+/* Icon tiles, as in Apple's Settings */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.dash-kpi-icon,.rb-item-icon,.wk-task-icon,.gate-scan-card-icon,.dash-action-grid a>span:first-child){width:34px!important;height:34px!important;min-width:34px!important;border-radius:9px!important;border:0!important;box-shadow:none!important;background:var(--tile,#177a4c)!important;color:#fff!important;display:grid!important;place-items:center!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.dash-kpi-icon,.rb-item-icon,.wk-task-icon,.gate-scan-card-icon,.dash-action-grid a>span:first-child) .icon{color:#fff!important;width:20px!important;height:20px!important}
+:is(main,.x-layer) .dash-kpi:nth-child(2){--tile:#0a8f96}:is(main,.x-layer) .dash-kpi:nth-child(3){--tile:#0a6cff}:is(main,.x-layer) .dash-kpi.is-warn,:is(main,.x-layer) .dash-decision-warning{--tile:#e07a00}:is(main,.x-layer) .dash-decision-danger{--tile:#e5342b}
+:is(main,.x-layer) .wk-task:nth-child(2){--tile:#0a6cff}:is(main,.x-layer) .wk-task:nth-child(3){--tile:#6a4fd8}:is(main,.x-layer) .gate-scan-card{--tile:#0a6cff}
+:is(main,.x-layer) .dash-action-grid a:nth-child(2){--tile:#0a6cff}:is(main,.x-layer) .dash-action-grid a:nth-child(3){--tile:#e07a00}:is(main,.x-layer) .dash-action-grid a:nth-child(4){--tile:#0a8f96}:is(main,.x-layer) .dash-action-grid a:nth-child(5){--tile:#6a4fd8}
+
+/* Rows with inset hairlines */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .rb-item{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;min-height:58px!important;position:relative}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-list>.rb-item+.rb-item,.rb-list>li+li>.rb-item){box-shadow:inset 0 .5px var(--i-sep)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .rb-list>li{border:0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-item,.wk-task,.dash-action-grid a,.rb-stat,.dash-kpi-link):active{background:var(--i-fill)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .rb-item-main :is(small,span):not(:first-child),html body.ui-refresh.ui-refresh :is(main,.x-layer) .cell-secondary{color:var(--i-2)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .dash-action-grid a{background:none!important;border:0!important;box-shadow:none!important;color:var(--i-ink)!important}
+
+/* The work screen's tasks: one grouped list */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task-grid{gap:0!important;border-radius:26px!important;overflow:hidden!important;background:var(--i-card)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task{border-radius:0!important;background:none!important;color:var(--i-ink)!important;min-height:66px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task+.wk-task{box-shadow:inset 0 .5px var(--i-sep)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task :is(strong){color:var(--i-ink)!important;font-size:17px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task small{color:var(--i-2)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task-go{background:none!important;color:var(--i-3)!important;border:0!important}html body.ui-refresh.ui-refresh :is(main,.x-layer) .wk-task-go .icon{color:var(--i-3)!important}
+
+/* Record lists: one card, rows split by hairlines */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) table.mobile-record-list,html body.ui-refresh.ui-refresh :is(main,.x-layer) table.mobile-record-list tbody{background:none!important;border:0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) table.mobile-record-list>tbody>tr{background:none!important;border:0!important;border-radius:0!important;margin:0!important;box-shadow:inset 0 .5px var(--i-sep)!important;padding-left:2px!important;padding-right:2px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) table.mobile-record-list>tbody>tr>td{background:none!important;border:0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .mobile-record-title .table-link{color:var(--i-ink)!important;font-size:17px!important;font-weight:600!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .mobile-record-party{color:var(--i-2)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .mobile-record-toggle{background:var(--i-fill)!important;color:var(--i-tint)!important;border:0!important;box-shadow:none!important}
+
+/* Buttons */
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .button{border:0!important;box-shadow:none!important;border-radius:999px!important;background:var(--i-fill)!important;color:var(--i-tint)!important;font-weight:600!important;transition:transform .3s cubic-bezier(.3,1.7,.5,1),opacity .15s!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .button:active{transform:scale(.97);opacity:.75}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .button-primary{background:var(--i-tint)!important;color:var(--i-on)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) :is(.button-danger-quiet,.button-danger){color:var(--i-red)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .available-actions .button{min-height:50px!important;font-size:17px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .phone-filters>summary{background:var(--i-fill)!important;border:0!important;box-shadow:none!important;color:var(--i-tint)!important;border-radius:999px!important}
+
+/* Segmented choices */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-tabs,.sf-tabs,.sf-floor-tabs){background:var(--i-fill)!important;border:0!important;box-shadow:none!important;border-radius:999px!important;padding:3px!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-tabs,.sf-tabs,.sf-floor-tabs)>*{background:none!important;border:0!important;box-shadow:none!important;border-radius:999px!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-tabs,.sf-tabs,.sf-floor-tabs)>:is([aria-current],[aria-selected=true],[aria-pressed=true],.is-active){background:var(--i-card)!important;box-shadow:0 2px 8px #0000001f!important;font-weight:600!important}
+:root[data-theme=dark] body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-tabs,.sf-tabs,.sf-floor-tabs)>:is([aria-current],[aria-selected=true],[aria-pressed=true],.is-active){background:#636366!important}
+
+/* Search and filter fields on the page */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(input:not([type=checkbox]):not([type=radio]),textarea,.record-picker-trigger,.customer-picker-trigger){background:var(--i-fill)!important;border:0!important;box-shadow:none!important;border-radius:14px!important;color:var(--i-ink)!important}
+
+/* Forms: a sheet with a grabber, and grouped fields */
+html body.ui-refresh.ui-refresh.ui-refresh dialog.entry-dialog{background:var(--i-bg)!important;border:0!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh dialog .entry-dialog-header{background:var(--i-bg)!important;border:0!important;padding:22px 16px 10px!important;position:sticky;top:0;z-index:5;min-height:66px!important}
+html body.ui-refresh.ui-refresh dialog .entry-dialog-header::before{content:""!important;position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--i-3)}
+html body.ui-refresh.ui-refresh dialog .entry-dialog-header h2{flex:1;text-align:center;padding-left:44px!important;font-size:18px!important;font-weight:700!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh dialog .entry-dialog-header .button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;font-size:0!important;position:relative;background:var(--i-fill)!important}
+html body.ui-refresh.ui-refresh dialog .entry-dialog-header .button::after{content:"\00d7";position:absolute;inset:0;display:grid;place-items:center;font:400 30px/1 system-ui;color:var(--i-ink)}
+html body.ui-refresh.ui-refresh dialog :is(.panel,.form-panel){background:none!important;border:0!important;box-shadow:none!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .form-panel .form-grid{background:var(--i-card)!important;border-radius:26px!important;gap:0!important;padding:0 16px!important;overflow:hidden}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .form-panel .form-grid>*{margin:0!important;padding:11px 0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .form-panel .form-grid>*+*{box-shadow:inset 0 .5px var(--i-sep)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .form-panel .field>label{font-size:14px!important;font-weight:400!important;color:var(--i-2)!important;margin:0!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .form-panel .field :is(input:not([type=checkbox]):not([type=radio]),textarea,select,.record-picker-trigger,.customer-picker-trigger){background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding-left:0!important;padding-right:0!important;min-height:36px!important;font-size:17px!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .form-panel .field .customer-picker-trigger strong{font-size:17px!important;font-weight:400!important;color:var(--i-ink)!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer,dialog) .field-help{color:var(--i-2)!important;font-size:13px!important}
+html body.ui-refresh.ui-refresh dialog .form-footer{background:linear-gradient(#0000,var(--i-bg) 34%)!important;border:0!important;box-shadow:none!important}
+html body.ui-refresh.ui-refresh dialog .form-footer .button-primary{min-height:52px!important;font-size:17px!important}
+dialog.entry-dialog::backdrop{background:#0000004d!important}
+
+/* Leftover website marks */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) :is(h1,h2,h3)::before{content:none!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .gate-scan-card{align-items:start!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .gate-scan-card p{color:var(--i-2)!important;font-size:15px!important}
+/* Form cards keep a margin from the sheet's edge */
+html body.ui-refresh.ui-refresh dialog .form-panel .form-grid{margin:0 16px!important}
+html body.ui-refresh.ui-refresh dialog .form-panel{padding-left:0!important;padding-right:0!important}
+/* Status labels: small tinted capsules */
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .mobile-record-status :is(.badge,.rb-chip){border-radius:12px!important;border:0!important;font-size:14px!important}
+html[data-theme=dark] body.ui-refresh.ui-refresh :is(main,.x-layer) :is(.rb-tabs>*,.acc-stage) .rb-chip{background:#ffffff2e!important;color:#fff!important}
+html[data-theme=dark] body.ui-refresh.ui-refresh :is(main,.x-layer) .empty-symbol{color:var(--i-2)!important}
+html[data-theme=dark] body.ui-refresh.ui-refresh :is(main,.x-layer) .dow-step.is-done .dow-step-dot{color:#00210f!important}
+html body.ui-refresh.ui-refresh :is(main,.x-layer) .empty-symbol{color:var(--i-2)!important}
+
+}

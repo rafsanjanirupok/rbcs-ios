@@ -12,7 +12,7 @@ private typealias Now = YardAttributes.ContentState
 /// font that the app uses. So Bangla asks for it by name here, or it would be measured in one font and drawn in another.
 private func face(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, _ bangla: Bool) -> Font {
     let size = UIFont.preferredFont(forTextStyle: style).pointSize
-    return bangla ? .custom("Kalpurush", fixedSize: size) : Font(UIFont.systemFont(ofSize: size, weight: weight) as CTFont).monospacedDigit()
+    return bangla ? .custom(weight.rawValue >= UIFont.Weight.semibold.rawValue ? "RBCSBangla-Bold" : "Kalpurush", fixedSize: size) : Font(UIFont.systemFont(ofSize: size, weight: weight) as CTFont).monospacedDigit()
 }
 private func isBangla(_ text: String) -> Bool { text.unicodeScalars.contains { (0x0964...0x09FF).contains($0.value) } }
 

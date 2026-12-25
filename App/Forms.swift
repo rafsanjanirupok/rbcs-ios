@@ -527,18 +527,21 @@ struct FilterView: View {
         if b["inline"].on { FormView(form: b, sheet: false) } else {
             let fields = b["fields"].list, main = fields.first { $0["ty"].s == "text" }
             let used = fields.filter { $0["n"].s != main?["n"].s && $0["n"].s != "per_page" && !$0["v"].s.isEmpty && $0["v"].s != $0["o"][0][0].s }.count
-            HStack(spacing: 8) {
+            let find = { (w: String) in if let main { desk.turn(FormView.address(b["to"].s, Filled(b).answer(nil).filter { $0.0 != main["n"].s } + (w.isEmpty ? [] : [(main["n"].s, w)]))) } }
+            VStack(alignment: .leading, spacing: 10) {
                 if let main {
-                    HStack(spacing: 7) {
+                    HStack(spacing: 8) { HStack(spacing: 7) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                         TextField(main["ph"].text ?? main["l"].s, text: $words).font(face(.body)).submitLabel(.search).autocorrectionDisabled()
-                            .onSubmit { desk.turn(FormView.address(b["to"].s, Filled(b).answer(nil).filter { $0.0 != main["n"].s } + [(main["n"].s, words)])) }
-                        if !words.isEmpty { Button { words = ""; if main["v"].has { desk.turn(FormView.address(b["to"].s, Filled(b).answer(nil).filter { $0.0 != main["n"].s })) } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.accessibilityLabel(say("Clear", "মুছুন")) }
-                    }.padding(.horizontal, 13).frame(minHeight: 42).background(Color.fill, in: .capsule)
+                            .onSubmit { find(words) }
+                        if !words.isEmpty { Button { words = ""; if main["v"].has { find("") } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.accessibilityLabel(say("Clear", "মুছুন")) }
+                    }.padding(.horizontal, 13).frame(minHeight: 46).background(Color.fill, in: .rect(cornerRadius: 14, style: .continuous))
+                        Button { find(words) } label: { Text(b["buttons"][0]["l"].text ?? say("Search", "খুঁজুন")).frame(minHeight: 46) }.buttonStyle(Pill())
+                    }
                 }
                 if main == nil || fields.count > 1 {
-                    Button { more = true } label: { HStack(spacing: 5) { Image(systemName: "line.3.horizontal.decrease"); if main == nil { Text(say("Filter", "ফিল্টার")) }; if used > 0 { Text(used.formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en")))) } } }
-                        .buttonStyle(Pill()).accessibilityLabel(say("Filter", "ফিল্টার"))
+                    Button { more = true } label: { HStack(spacing: 8) { Glyph(name: "sliders", size: 18); Text(say("Filter and sort", "ফিল্টার ও সাজানো")); if used > 0 { Text(used.formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en")))) } } }
+                        .buttonStyle(Pill())
                 }
             }
             .onAppear { words = main?["v"].s ?? "" }

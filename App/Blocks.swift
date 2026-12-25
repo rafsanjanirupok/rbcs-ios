@@ -84,6 +84,11 @@ struct Piece: Identifiable {
 
     private static func top(_ b: J, _ id: String, _ open: Set<String>) -> [Piece] {
         switch b["k"].s {
+        case "card" where !b["title"].has && b["blocks"][0]["k"].s == "tabs":
+            // Choices without a heading stand above their card, not in it.
+            var rest = b.raw as? [String: Any] ?? [:]
+            rest["blocks"] = Array(b["blocks"].list.dropFirst().map(\.raw))
+            return [Piece(id: "\(id).tabs", kind: .block, b: b["blocks"][0])] + top(J(rest), id, open)
         case "card", "group", "list":
             var all = inside(b, id, open)
             for i in all.indices { all[i].card = true }
@@ -98,7 +103,12 @@ struct Piece: Identifiable {
         case "list": return b["rows"].list.enumerated().map { Piece(id: "\(id).\($0)", kind: .row, b: $1, place: $0, open: open.contains("\(id).\($0)")) }
         case "card":
             let head = b["title"].has || b["see"].has ? [Piece(id: id, kind: .head, b: b)] : []
-            return head + b["blocks"].list.enumerated().flatMap { inside($1, "\(id).\($0)", open) }
+            var inner = b["blocks"].list.enumerated().flatMap { inside($1, "\(id).\($0)", open) }
+            // Page numbers stand above a long list as well as below it.
+            if let pages = b["blocks"].list.first(where: { $0["k"].s == "pages" }), pages["next"].has || pages["prev"].has, let row = inner.firstIndex(where: { $0.kind == .row }) {
+                inner.insert(Piece(id: "\(id).pages", kind: .block, b: pages), at: row)
+            }
+            return head + inner
         case "group":
             // The website remembers a part as open; a tap turns that around.
             let shown = b["open"].on != open.contains(id)
@@ -111,14 +121,16 @@ struct Piece: Identifiable {
 struct PieceView: View {
     let p: Piece
     @Environment(Desk.self) private var desk
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
-        if p.card {
-            inner.padding(.horizontal, 16).padding(.top, p.first && p.kind != .row ? 6 : 0).padding(.bottom, p.last && p.kind != .row ? 14 : 0)
+        // As on the website's phone page: the home screen goes from the greeting straight to the figures.
+        if p.id == "1", !p.card, p.b["k"].s == "buttons", desk.path == Model.shared.home, width == .compact { EmptyView() } else if p.card {
+            inner.padding(.horizontal, 18).padding(.top, p.first && p.kind != .row ? 6 : 0).padding(.bottom, p.last && p.kind != .row ? 14 : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.card, in: UnevenRoundedRectangle(cornerRadii: .init(topLeading: p.first ? 26 : 0, bottomLeading: p.last ? 26 : 0, bottomTrailing: p.last ? 26 : 0, topTrailing: p.first ? 26 : 0), style: .continuous))
-                .overlay(alignment: .top) { if p.kind == .row || p.kind == .fold, !p.first { Color.line.frame(height: 0.5).padding(.leading, p.b["ic"].has ? 62 : 16) } }
-                .padding(.bottom, p.last ? 14 : 0)
+                .overlay(alignment: .top) { if p.kind == .row || p.kind == .fold, !p.first { Color.line.frame(height: 0.5).padding(.leading, p.b["ic"].has ? 64 : 18) } }
+                .padding(.bottom, p.last ? 16 : 0)
         } else { inner.padding(.bottom, 14) }
     }
 
@@ -144,15 +156,28 @@ struct CardHead: View {
     let b: J
     @Environment(Desk.self) private var desk
     var body: some View {
+        // A count of things that wait is amber; a count of records is quiet.
+        let waits = b["blocks"].list.contains { $0["k"].s == "list" && $0["rows"][0]["ic"].has }
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Text(b["title"].s).font(face(.title3, .bold)).accessibilityAddTraits(.isHeader)
-                if let n = b["badge"].text { Badge(text: n) }
-                Spacer(minLength: 4)
-                if let l = b["see"]["l"].text { Button(l) { desk.go(b["see"]["u"].s) }.font(face(.subheadline)).foregroundStyle(Color.brand).buttonStyle(Press()) }
+                if waits, !b["see"].has { Spacer(minLength: 4) }
+                if let n = b["badge"].text { Badge(text: n, tone: waits && (n.figure ?? 1) != 0 ? "warn" : "") }
+                if !waits || b["see"].has { Spacer(minLength: 4) }
+                if let l = b["see"]["l"].text { Button { desk.go(b["see"]["u"].s) } label: { Go(text: l) }.buttonStyle(Press()) }
             }
             if let h = b["help"].text { Text(h).font(face(.subheadline)).foregroundStyle(.secondary) }
-        }.padding(.top, 12).padding(.bottom, 6)
+        }.padding(.top, 14).padding(.bottom, 6)
+    }
+}
+
+/// Words that lead somewhere, with their arrow.
+struct Go: View {
+    let text: String
+    var quiet = false
+    var body: some View {
+        HStack(spacing: 5) { Text(text).lineLimit(1).minimumScaleFactor(0.8); Image(systemName: "arrow.right").font(.caption.weight(.semibold)) }
+            .font(face(quiet ? .footnote : .subheadline)).foregroundStyle(quiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.brand))
     }
 }
 
@@ -166,27 +191,33 @@ struct Badge: View {
     }
 }
 
-/// The buttons of a row or a card; more than three stand in a menu.
+/// The buttons of a page or a card, and those of a row, which stand in one line that slides.
 struct Actions: View {
     let items: [J]
-    var big = false
+    var big = false, row = false
     @Environment(Desk.self) private var desk
     var body: some View {
-        let shown = items.count > 4 ? Array(items.prefix(3)) : items
-        Flow {
-            ForEach(shown.indices, id: \.self) { i in
-                Button { desk.press(shown[i]) } label: { label(shown[i]) }
-                    .buttonStyle(Pill(main: shown[i]["main"].on, danger: shown[i]["danger"].on, big: big)).disabled(shown[i]["off"].on)
-            }
-            if shown.count < items.count {
-                Menu { ForEach(shown.count..<items.count, id: \.self) { i in Button(items[i]["l"].s) { desk.press(items[i]) } } } label: {
-                    Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Color.brand).frame(width: 46, height: big ? 50 : 38).background(Color.fill, in: .capsule)
-                }.accessibilityLabel(say("More", "আরও"))
-            }
+        if row {
+            ScrollView(.horizontal) { HStack(spacing: 8) { buttons } }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        } else { Flow(fill: big) { buttons } }
+    }
+    private var buttons: some View {
+        ForEach(items.indices, id: \.self) { i in
+            Button { desk.press(items[i]) } label: { label(items[i]) }
+                .buttonStyle(Pill(main: items[i]["main"].on, danger: items[i]["danger"].on, big: big)).disabled(items[i]["off"].on)
         }
     }
     @ViewBuilder private func label(_ a: J) -> some View {
-        if let i = a["i"].text { HStack(spacing: 7) { Glyph(name: i, size: 18); Text(a["l"].s) } } else { Text(a["l"].s) }
+        if let i = a["i"].text ?? (row ? Self.icon(a["u"].text ?? a["p"].s) : nil) { HStack(spacing: 7) { Glyph(name: i, size: 18); Text(a["l"].s) } } else { Text(a["l"].s) }
+    }
+    /// The website draws these for its rows without naming them.
+    private static func icon(_ to: String) -> String? {
+        let path = to.split(separator: "?").first.map(String.init) ?? to
+        if path.hasSuffix("/print") { return "print" }
+        if to.contains("-hold") { return "lock" }
+        if path == "/invoice/edit" { return "receipt" }
+        if path.hasSuffix("correction") { return "tool" }
+        return nil
     }
 }
 
@@ -198,25 +229,29 @@ struct Item: View {
         let b = p.b
         VStack(alignment: .leading, spacing: 8) {
             if let u = b["u"].text { Button { desk.go(u) } label: { line }.buttonStyle(Press()) } else { line }
-            if b["a"].has { Actions(items: b["a"].list).padding(.bottom, 10) }
+            if b["a"].has { Actions(items: b["a"].list, row: true).padding(.bottom, 10) }
         }
     }
     private var line: some View {
         let b = p.b
+        // Tasks have colours of their own; records of one kind share one.
+        let colour = b["e"].has ? 0 : [0, 1, 4, 3][p.place % 4]
         return HStack(spacing: 12) {
-            if let i = b["ic"].text { Tile(icon: i, color: .tile(p.place, b["tone"].s)) } else if let u = b["i"].text { Picture(path: u).frame(width: 44, height: 44).clipShape(.circle) }
+            if let i = b["ic"].text { Tile(icon: i, color: .tile(colour, b["tone"].s)) } else if let u = b["i"].text { Picture(path: u).frame(width: 44, height: 44).clipShape(.circle) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(b["t"].s).font(face(.body, .semibold))
-                if let s = b["s"].text { Text(s).font(face(.subheadline)).foregroundStyle(.secondary) }
+                Text(b["t"].s).font(face(b["e"].has && !b["e2"].has ? .subheadline : .callout, .semibold)).lineLimit(2)
+                if let s = b["s"].text { Text(s).font(face(.subheadline)).foregroundStyle(.secondary).lineLimit(b["u"].has ? 1 : nil) }
             }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
             if b["e"].has {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(b["e"].s).font(face(.body, .semibold)).foregroundStyle(Color.tone(b["tone"].s) ?? .primary)
-                    if let e = b["e2"].text { Text(e).font(face(.footnote)).foregroundStyle(.secondary) }
-                }.multilineTextAlignment(.trailing).layoutPriority(0.5)
+                    Text(b["e"].s).font(face(.callout, .semibold)).foregroundStyle(b["tone"].s == "bad" ? Color.bad : .primary).lineLimit(b["e2"].has ? 2 : 1)
+                    if let e = b["e2"].text {
+                        HStack(spacing: 4) { Text(e); if b["u"].has { Image(systemName: "chevron.right").font(.caption2.weight(.bold)) } }.font(face(.subheadline)).foregroundStyle(b["u"].has ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
+                    }
+                }.multilineTextAlignment(.trailing).fixedSize(horizontal: b["e"].s.count < 16, vertical: false).layoutPriority(1)
             }
-            if b["u"].has { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
-        }.padding(.vertical, 10).frame(minHeight: 58)
+            if b["u"].has, !b["e2"].has { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+        }.padding(.vertical, 10).frame(minHeight: 60)
     }
 }
 
@@ -225,66 +260,91 @@ struct Record: View {
     let p: Piece
     @Environment(Desk.self) private var desk
 
-    private func at(_ place: String) -> [J] { p.b["f"].list.filter { $0["p"].s == place } }
+    private func at(_ place: String) -> [J] { p.b["f"].list.filter { $0["p"].s == place && !["", "—", "-"].contains($0["v"].s) } }
 
     var body: some View {
         let b = p.b, rest = at("")
-        VStack(alignment: .leading, spacing: 8) {
-            if let u = b["u"].text { Button { desk.go(u) } label: { top }.buttonStyle(Press()) } else { top }
+        VStack(alignment: .leading, spacing: 10) {
+            top(details: !rest.isEmpty)
             if p.open {
                 VStack(spacing: 0) { ForEach(rest.indices, id: \.self) { i in Fact(f: rest[i]) } }.transition(.opacity)
             }
-            if !rest.isEmpty || b["a"].has {
-                HStack(alignment: .top, spacing: 8) {
-                    if !rest.isEmpty {
-                        Button { withAnimation(.snappy(duration: 0.28)) { desk.fold(p.id) } } label: {
-                            HStack(spacing: 5) { Text(say("Details", "বিস্তারিত")); Image(systemName: "chevron.down").font(.caption.weight(.bold)).rotationEffect(.degrees(p.open ? 180 : 0)) }
-                        }.buttonStyle(Pill())
-                    }
-                    if b["a"].has { Actions(items: b["a"].list) }
-                }
+            if b["a"].has {
+                Color.line.frame(height: 0.5)
+                Actions(items: b["a"].list, row: true)
             }
-        }.padding(.vertical, 13).fontWeight(b["total"].on ? .bold : nil)
+        }.padding(.vertical, 14).fontWeight(b["total"].on ? .bold : nil).contentShape(.rect)
+            .onTapGesture { if let u = b["u"].text { desk.go(u) } else if !rest.isEmpty { fold() } }
     }
 
-    private var top: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            pair(Text(p.b["t"].s).font(face(.body, .semibold)), at("quantity"), strong: true)
-            if let s = p.b["s"].text { Text(s).font(face(.subheadline)).foregroundStyle(.secondary) }
-            if let who = at("party").first {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    words(who).frame(maxWidth: .infinity, alignment: .leading)
-                    ForEach(at("status").indices, id: \.self) { state(at("status")[$0]) }
+    private func fold() { withAnimation(.snappy(duration: 0.28)) { desk.fold(p.id) } }
+
+    private func top(details: Bool) -> some View {
+        let shown = at("shown"), state = at("status"), who = at("party")
+        return VStack(alignment: .leading, spacing: 7) {
+            pair(name(details), at("quantity"))
+            if let s = p.b["s"].text { Text(s).font(face(.subheadline, .medium)).foregroundStyle(.secondary) }
+            if !who.isEmpty || !state.isEmpty {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 7) { ForEach(who.indices, id: \.self) { party(who[$0]) } }.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 7) { ForEach(state.indices, id: \.self) { status(state[$0]) } }.frame(maxWidth: 190, alignment: .trailing)
                 }
-            } else if let s = at("status").first { state(s) }
-            if at("second").first != nil || !at("amount").isEmpty {
-                pair(Text(at("second").first?["v"].s ?? "").font(face(.subheadline)).foregroundStyle(.secondary), at("amount"), strong: true)
             }
-            let shown = at("shown")
-            ForEach(shown.indices, id: \.self) { i in Fact(f: shown[i], line: false) }
+            if !at("second").isEmpty || !at("amount").isEmpty {
+                pair(Text(at("second").first?["v"].s ?? "").font(face(.subheadline, .semibold)).foregroundStyle(.secondary), at("amount"))
+            }
+            ForEach(shown.indices, id: \.self) { i in
+                if shown[i]["num"].on { Fact(f: shown[i], line: false) } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(shown[i]["v"].s).font(face(.subheadline))
+                        if let s = shown[i]["s"].text { Text(s).font(face(.footnote)) }
+                    }.foregroundStyle(.secondary).accessibilityLabel("\(shown[i]["l"].s): \(shown[i]["v"].s) \(shown[i]["s"].s)")
+                }
+            }
         }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
     }
 
-    private func pair(_ left: some View, _ right: [J], strong: Bool) -> some View {
+    /// The details button stands beside a short name and below a long one.
+    private func name(_ details: Bool) -> some View {
+        Flow(gap: 8, middle: true) {
+            Text(p.b["t"].s).font(face(.body, .semibold))
+            if details {
+                Button(action: fold) { Text(p.open ? say("Less", "সংক্ষিপ্ত") : say("Details", "বিস্তারিত")).font(face(.footnote, .semibold)).foregroundStyle(Color.brand).padding(.horizontal, 12).frame(height: 29).background(Color.fill, in: .capsule) }
+                    .buttonStyle(Press())
+            }
+        }
+    }
+
+    private func pair(_ left: some View, _ right: [J]) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             left.frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 1) {
-                ForEach(right.indices, id: \.self) { i in
-                    Text(right[i]["v"].s).font(face(.body, .semibold)).foregroundStyle(Color.tone(right[i]["tone"].s) ?? .primary)
-                    if let s = right[i]["s"].text { Text(s).font(face(.footnote)).foregroundStyle(.secondary) }
-                }
-            }.multilineTextAlignment(.trailing)
+            if !right.isEmpty {
+                VStack(alignment: .trailing, spacing: 1) {
+                    ForEach(right.indices, id: \.self) { i in
+                        Text(right[i]["v"].s).font(face(.callout, .semibold)).foregroundStyle(Color.tone(right[i]["tone"].s) ?? .primary)
+                        if let s = right[i]["s"].text { Text(s).font(face(.footnote)).foregroundStyle(.secondary) }
+                    }
+                }.multilineTextAlignment(.trailing).fixedSize(horizontal: right.allSatisfy { $0["v"].s.count < 22 && $0["s"].s.count < 26 }, vertical: false)
+            }
         }
     }
 
-    private func words(_ f: J) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(f["v"].s).font(face(.subheadline)).foregroundStyle(.secondary)
+    @ViewBuilder private func party(_ f: J) -> some View {
+        let words = VStack(alignment: .leading, spacing: 2) {
+            Text(f["v"].s).font(face(.callout)).foregroundStyle(f["u"].has ? AnyShapeStyle(Color.brand) : AnyShapeStyle(.secondary))
             if let s = f["s"].text { Text(s).font(face(.footnote)).foregroundStyle(.secondary) }
         }
+        if let u = f["u"].text { Button { desk.go(u) } label: { words }.buttonStyle(Press()) } else { words }
     }
 
-    private func state(_ f: J) -> some View { Badge(text: [f["v"].s, f["s"].s].filter { !$0.isEmpty }.joined(separator: " · "), tone: f["tone"].s) }
+    private func status(_ f: J) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if let c = Color.tone(f["tone"].s) {
+                Text(f["v"].s).font(face(.footnote, .semibold)).foregroundStyle(c).padding(.horizontal, 10).padding(.vertical, 5).background(c.opacity(0.16), in: .rect(cornerRadius: 12, style: .continuous))
+            } else { Text(f["v"].s).font(face(.subheadline, .semibold)) }
+            if let s = f["s"].text { Text(s).font(face(.footnote)).foregroundStyle(.secondary) }
+        }.multilineTextAlignment(.trailing)
+    }
 }
 
 /// A name and its value.
@@ -330,8 +390,9 @@ struct BlockView: View {
         case "facts": facts
         case "buttons": Actions(items: b["items"].list, big: !card)
         case "opens": opens
-        case "tabs": Tabs(items: b["items"].list)
-        case "tiles", "links": tiles
+        case "tabs": if card, b["items"].list.count <= 4, b["items"].list.allSatisfy({ $0["c"].has }) { counts } else { Tabs(items: b["items"].list) }
+        case "tiles": quick
+        case "links": tiles
         case "meter": ProgressView(value: min(b["v"].d, b["max"].d), total: max(b["max"].d, 0.0001)) { b["x"].text.map { Text($0).font(face(.footnote)) } }.tint(.brand)
         case "image": Picture(path: b["u"].s).frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 20, style: .continuous)).accessibilityLabel(b["x"].s)
         case "empty": empty
@@ -372,11 +433,11 @@ struct BlockView: View {
         let all = b["items"].list
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(all.indices.filter { all[$0]["main"].on }, id: \.self) { i in
-                Button { open(all[i]) } label: { Label(all[i]["title"].s, systemImage: "plus").frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, big: true))
+                Button { open(all[i]) } label: { Text(all[i]["title"].s).frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, big: true))
             }
             let others = all.indices.filter { !all[$0]["main"].on }
             if !others.isEmpty {
-                Flow { ForEach(others, id: \.self) { i in Button(all[i]["title"].s) { open(all[i]) }.buttonStyle(Pill(danger: all[i]["danger"].on)) } }
+                Flow(fill: true) { ForEach(others, id: \.self) { i in Button(all[i]["title"].s) { open(all[i]) }.buttonStyle(Pill(danger: all[i]["danger"].on, big: true)) } }
             }
         }
     }
@@ -388,10 +449,41 @@ struct BlockView: View {
             ForEach(items.indices, id: \.self) { i in
                 Button { desk.press(items[i]) } label: {
                     HStack(spacing: 10) {
-                        Tile(icon: items[i]["i"].s, color: .tile(i))
+                        Tile(icon: items[i]["i"].s, color: .tile(0))
                         Text(items[i]["l"].s).font(face(.subheadline)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     }.frame(minHeight: 50)
                 }.buttonStyle(Press())
+            }
+        }
+    }
+
+    /// Quick work: four beside each other, each with its name below.
+    private var quick: some View {
+        let items = b["items"].list
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 6, alignment: .top)], spacing: 16) {
+            ForEach(items.indices, id: \.self) { i in
+                Button { desk.press(items[i]) } label: {
+                    VStack(spacing: 6) {
+                        Tile(icon: items[i]["i"].s, color: .tile(i < 5 ? i : 0))
+                        Text(items[i]["l"].s).font(face(.footnote)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                    }.frame(maxWidth: .infinity)
+                }.buttonStyle(Press())
+            }
+        }
+    }
+
+    /// Up to four choices with their counts: all in sight, two beside each other.
+    private var counts: some View {
+        let items = b["items"].list
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            ForEach(items.indices, id: \.self) { i in
+                Button { items[i]["u"].text.map(desk.turn) } label: {
+                    HStack(spacing: 6) {
+                        Text(items[i]["l"].s).font(face(.subheadline, .semibold)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(items[i]["c"].s).font(face(.body, .bold))
+                    }.foregroundStyle(Color.brand).padding(.horizontal, 14).frame(minHeight: 58)
+                        .background(items[i]["on"].on ? Color.brand.opacity(0.2) : .fill, in: .rect(cornerRadius: 24, style: .continuous))
+                }.buttonStyle(Press()).accessibilityAddTraits(items[i]["on"].on ? .isSelected : [])
             }
         }
     }
@@ -405,27 +497,30 @@ struct BlockView: View {
 
     private var chambers: some View {
         let items = b["items"].list
-        return VStack(spacing: 10) {
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10, alignment: .top)], spacing: 10) {
             ForEach(items.indices, id: \.self) { i in
-                let c = items[i]
+                let c = items[i], full = c["p"].d > 0.9
                 VStack(alignment: .leading, spacing: 7) {
-                    HStack { Text(c["t"].s).font(face(.headline, .semibold)); Spacer(); Text(c["v"].s).font(face(.headline, .bold)) }
-                    if c["p"].has { ProgressView(value: min(1, max(0, c["p"].d))).tint(c["p"].d > 0.9 ? .warn : .brand) }
+                    HStack { Text(c["t"].s).font(face(.subheadline, .semibold)); Spacer(minLength: 4); Text(c["v"].s).font(face(.callout, .bold)).foregroundStyle(full ? Color.warn : .brand) }.lineLimit(1)
+                    if c["p"].has { Capsule().fill(Color.fill).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(full ? Color.warn : .brand).frame(width: g.size.width * min(1, max(0, c["p"].d))) } }.frame(height: 9) }
                     Text(c["s"].s).font(face(.subheadline)).foregroundStyle(.secondary)
                     if c["temp"].has || c["wet"].has {
-                        HStack(spacing: 14) {
-                            if let t = c["temp"].text { Label(t, systemImage: "thermometer.medium") }
-                            if let w = c["wet"].text { Label(w, systemImage: "humidity") }
-                        }.font(face(.subheadline, .semibold))
+                        HStack(spacing: 6) {
+                            Glyph(name: "thermometer", size: 18)
+                            if let t = c["temp"].text { Text(t).font(face(.footnote, .semibold)) }
+                            Spacer(minLength: 0)
+                            if let w = c["wet"].text { Text(w).font(face(.footnote)).foregroundStyle(.secondary) }
+                        }.lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Color.tone(c["tone"].s) ?? .brand).padding(.horizontal, 9).frame(height: 38)
+                            .background((Color.tone(c["tone"].s) ?? .brand).opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
                     }
-                    if let n = c["n"].text { Text(n).font(face(.footnote)).foregroundStyle(Color.tone(c["tone"].s) ?? .secondary) }
-                }.padding(14).background(Color.fill, in: .rect(cornerRadius: 18, style: .continuous))
+                    if let n = c["n"].text { Text(n).font(face(.footnote)).foregroundStyle(.secondary) }
+                }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.fill, in: .rect(cornerRadius: 18, style: .continuous))
             }
         }
     }
 
     static func pocket(_ state: String) -> Color {
-        ["empty": Color.pair(0x1F8A57, 0x3ECF8A), "partial": .pair(0xB98900, 0xF0C14B), "full": .pair(0x5F6673, 0x9AA3B2), "due": .pair(0xD70015, 0xFF6961), "booked": .pair(0x2B6CD4, 0x6FA3FF),
+        ["empty": Color.pair(0x1F8A57, 0x3ECF8A), "partial": .pair(0xB98900, 0xF0C14B), "full": .pair(0xC62828, 0xF08080), "due": .pair(0xB25000, 0xFFB340), "booked": .pair(0x2B6CD4, 0x6FA3FF),
          "reserved": .pair(0x7B4FC9, 0xB692F5), "rotating": .pair(0xB25000, 0xFFB340)][state] ?? .secondary
     }
 
@@ -434,27 +529,34 @@ struct BlockView: View {
             ForEach(b["items"].list.indices, id: \.self) { i in
                 let l = b["items"][i]
                 HStack(spacing: 6) {
-                    if l["c"].s != "number" { RoundedRectangle(cornerRadius: 4).fill(Self.pocket(l["c"].s)).frame(width: 14, height: 14) }
-                    Text(l["x"].s).font(face(.footnote)).foregroundStyle(.secondary)
+                    if l["c"].s != "number" { mark(l["c"].s) }
+                    Text(l["x"].s).font(face(.subheadline)).foregroundStyle(["empty", "partial", "full"].contains(l["c"].s) ? Self.pocket(l["c"].s) : .primary)
                 }
             }
         }.padding(.horizontal, card ? 0 : 4)
     }
 
+    @ViewBuilder private func mark(_ state: String) -> some View {
+        let c = Self.pocket(state)
+        if ["empty", "partial", "full"].contains(state) { Circle().fill(c).frame(width: 11, height: 11) } else if state == "due" { Circle().fill(c).padding(3).overlay(Circle().stroke(c, lineWidth: 2)).frame(width: 15, height: 15) } else {
+            RoundedRectangle(cornerRadius: 4).stroke(c, style: StrokeStyle(lineWidth: 2, dash: state == "booked" ? [] : [3, 2])).frame(width: 13, height: 13)
+        }
+    }
+
     /// Pocket number and free sacks are what the storekeeper looks for; the colour says how full.
     private var pockets: some View {
         let items = b["items"].list
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8)], spacing: 8) {
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 98), spacing: 8)], spacing: 8) {
             ForEach(items.indices, id: \.self) { i in
                 let q = items[i], c = Self.pocket(q["state"].s)
                 Button { desk.pocket = q["id"].text } label: {
-                    VStack(spacing: 2) {
-                        Text(q["t"].s).font(.system(.subheadline, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(q["free"].s).font(face(.title2, .bold)).foregroundStyle(c)
-                        if let s = q["s"].text { Text(s).font(.caption2).lineLimit(1) }
-                        Text(q["n"].s).font(face(.caption1)).foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity).padding(.vertical, 9).padding(.horizontal, 4)
-                        .background(c.opacity(0.16), in: .rect(cornerRadius: 16, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(q["t"].s).font(.system(.callout, weight: .bold)).minimumScaleFactor(0.7)
+                        Text(q["free"].s).font(face(.title3, .bold)).foregroundStyle(c)
+                        if let s = q["s"].text { Text(s).font(.caption2) }
+                        Text(q["n"].s).font(face(.footnote)).foregroundStyle(.secondary)
+                    }.lineLimit(1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.vertical, 9).padding(.horizontal, 10)
+                        .background(c.opacity(0.16), in: .rect(cornerRadius: 12, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(c.opacity(0.65), lineWidth: 1.5) }
                 }.buttonStyle(Press())
             }
         }
@@ -462,26 +564,25 @@ struct BlockView: View {
 
     private var scan: some View {
         boxed {
-            Button { desk.scanning = true } label: {
+            VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: "barcode.viewfinder").font(.title2).foregroundStyle(.white).frame(width: 46, height: 46).background(Color.tile(1), in: .rect(cornerRadius: 12, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(b["title"].s).font(face(.headline, .semibold))
+                    Image(systemName: "barcode.viewfinder").font(.body.weight(.medium)).foregroundStyle(.white).frame(width: 34, height: 34).background(Color.tile(1), in: .rect(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(b["title"].s).font(face(.title3, .bold))
                         Text(b["x"].s).font(face(.subheadline)).foregroundStyle(.secondary)
-                    }.multilineTextAlignment(.leading)
+                    }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
-            }.buttonStyle(Press())
+                Button { desk.scanning = true } label: { Text(say("Scan", "স্ক্যান করুন")).frame(maxWidth: .infinity) }.buttonStyle(Pill(main: true, big: true))
+            }
         }
     }
 
     private var pages: some View {
-        HStack {
-            Button { b["prev"].text.map(desk.turn) } label: { Image(systemName: "chevron.left").frame(width: 24) }.buttonStyle(Pill()).disabled(!b["prev"].has).accessibilityLabel(say("Previous page", "আগের পাতা"))
-            Spacer()
-            Text(b["x"].s).font(face(.subheadline)).foregroundStyle(.secondary)
-            Spacer()
-            Button { b["next"].text.map(desk.turn) } label: { Image(systemName: "chevron.right").frame(width: 24) }.buttonStyle(Pill()).disabled(!b["next"].has).accessibilityLabel(say("Next page", "পরের পাতা"))
-        }
+        HStack(spacing: 8) {
+            Text(b["x"].s).font(face(.subheadline)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            if let to = b["prev"].text { Button { desk.turn(to) } label: { HStack(spacing: 5) { Image(systemName: "arrow.left").font(.footnote.weight(.semibold)); Text(say("Previous", "আগের পাতা")) } }.buttonStyle(Pill()) }
+            if let to = b["next"].text { Button { desk.turn(to) } label: { HStack(spacing: 5) { Text(say("Next", "পরের পাতা")); Image(systemName: "arrow.right").font(.footnote.weight(.semibold)) } }.buttonStyle(Pill()) }
+        }.fixedSize(horizontal: false, vertical: true)
     }
 
     /// The only form of a page is shown on the page itself; one inside a folded part opens as a sheet.
@@ -497,23 +598,20 @@ struct TitleBlock: View {
     @State private var help = false
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(b["x"].s).font(Font(UIFont.systemFont(ofSize: UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 33), weight: .bold).withKalpurush as CTFont)).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                if b["help"].has {
-                    Button { withAnimation(.snappy(duration: 0.25)) { help.toggle() } } label: { Image(systemName: "questionmark.circle").font(.title3).foregroundStyle(Color.brand).frame(width: 40, height: 40) }
-                        .buttonStyle(Press()).accessibilityLabel(say("How to work here", "এখানে কীভাবে কাজ করবেন"))
-                }
-            }
-            if let who = b["who"].text { Text(who).font(face(.headline, .semibold)).foregroundStyle(.secondary) }
-            if let sub = b["sub"].text { Text(sub).font(face(.subheadline)).foregroundStyle(.secondary) }
             if let date = b["date"].text {
                 HStack(spacing: 8) {
+                    Glyph(name: "calendar", size: 16)
                     Text(date)
-                    if b["clock"].on { TimelineView(.periodic(from: .now, by: 1)) { Text(Self.clock($0.date)).monospacedDigit() } }
+                    if b["clock"].on { TimelineView(.everyMinute) { Text(Self.clock($0.date)).monospacedDigit() } }
                 }.font(face(.subheadline)).foregroundStyle(.secondary)
             }
-            if help, let h = b["help"].text { Text(h).font(face(.subheadline)).foregroundStyle(.secondary).transition(.opacity) }
+            Text(b["x"].s).font(Font(UIFont.systemFont(ofSize: UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 33), weight: .bold).withKalpurush as CTFont)).accessibilityAddTraits(.isHeader)
+            if let who = b["who"].text { Text(who).font(face(.headline, .semibold)).foregroundStyle(.secondary) }
+            if let sub = b["sub"].text { Text(sub).font(face(.subheadline)).foregroundStyle(.secondary) }
+            if let h = b["help"].text {
+                Button { withAnimation(.snappy(duration: 0.25)) { help.toggle() } } label: { Label(say("How to work here", "কীভাবে কাজ করবেন"), systemImage: "info.circle").labelIconToTitleSpacing(6).font(face(.subheadline)).foregroundStyle(.secondary).frame(minHeight: 30) }.buttonStyle(Press())
+                if help { Text(h).font(face(.subheadline)).foregroundStyle(.secondary).transition(.opacity) }
+            }
         }.padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -524,8 +622,11 @@ struct TitleBlock: View {
     }()
     static func clock(_ date: Date) -> String {
         maker.locale = Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en_US")
-        maker.dateFormat = Words.bangla ? "h:mm:ss B" : "h:mm:ss a"
-        return maker.string(from: date)
+        maker.dateFormat = "h:mm"
+        let time = maker.string(from: date)
+        maker.locale = Locale(identifier: "en_US_POSIX")
+        maker.dateFormat = "a"
+        return time + " " + maker.string(from: date)
     }
 }
 
@@ -533,36 +634,74 @@ struct Stats: View {
     let items: [J]
     let card: Bool
     @Environment(Desk.self) private var desk
+    @Environment(\.horizontalSizeClass) private var width
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10, alignment: .top)], spacing: 10) {
-            ForEach(items.indices, id: \.self) { i in
-                let s = items[i]
-                if let u = s["u"].text { Button { desk.go(u) } label: { box(s, i) }.buttonStyle(Press()) } else { box(s, i) }
-            }
-        }
-    }
-    private func box(_ s: J, _ i: Int) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .top) {
-                if let icon = s["i"].text { Tile(icon: icon, color: .tile([0, 3, 1, 2][i % 4], s["tone"].s)) }
-                Spacer(minLength: 0)
-                if let r = s["ring"].text {
-                    ZStack {
-                        Circle().stroke(Color.fill, lineWidth: 5)
-                        Circle().trim(from: 0, to: min(1, (r.figure ?? 0) / 100)).stroke(Color.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-                        Text(r).font(face(.caption2, .bold))
-                    }.frame(width: 46, height: 46)
+        if card, items.count <= 3, !items.contains(where: { $0["i"].has || $0["u"].has }) { beside } else if width == .compact {
+            VStack(spacing: 10) {
+                ForEach(lines, id: \.first) { line in
+                    HStack(spacing: 10) { ForEach(line, id: \.self) { cell($0) } }.fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Text(s["l"].s).font(face(.footnote)).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(s["v"].s).font(face(.title2, .bold)).foregroundStyle(Color.tone(s["tone"].s) ?? .primary).lineLimit(1).minimumScaleFactor(0.55).contentTransition(.numericText())
-                if let u = s["unit"].text { Text(u).font(face(.footnote)).foregroundStyle(.secondary) }
-            }
-            if let n = s["n"].text { Text(n).font(face(.caption1)).foregroundStyle(.secondary) }
-            if let g = s["go"].text { Text(g).font(face(.subheadline)).foregroundStyle(Color.brand) }
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10, alignment: .top)], spacing: 10) { ForEach(items.indices, id: \.self) { cell($0) } }
         }
-        .multilineTextAlignment(.leading).padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Two beside each other; one with a ring, or a last one alone, takes the whole line.
+    private var lines: [[Int]] {
+        var out: [[Int]] = [], half: Int?
+        for i in items.indices {
+            if items[i]["ring"].has { out.append([i]) } else if let h = half { out.append([h, i]); half = nil } else { half = i }
+        }
+        if let h = half { out.append([h]) }
+        return out
+    }
+
+    /// Two or three plain figures in a card: columns with fine lines between them.
+    private var beside: some View {
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(items.indices, id: \.self) { i in
+                if i > 0 { Color.line.frame(width: 0.5) }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(items[i]["l"].s).font(face(.footnote)).foregroundStyle(.secondary)
+                    figure(items[i], .brand)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func cell(_ i: Int) -> some View {
+        let s = items[i]
+        if let u = s["u"].text { Button { desk.go(u) } label: { box(s, i) }.buttonStyle(Press()) } else { box(s, i) }
+    }
+
+    private func figure(_ s: J, _ plain: Color = .primary) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(s["v"].s).font(Font(UIFont.systemFont(ofSize: UIFontMetrics(forTextStyle: .title2).scaledValue(for: 25), weight: .bold).withKalpurush as CTFont)).foregroundStyle(Color.tone(s["tone"].s) ?? plain).lineLimit(1).minimumScaleFactor(0.55).contentTransition(.numericText())
+            if let u = s["unit"].text { Text(u).font(face(.subheadline)).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func box(_ s: J, _ i: Int) -> some View {
+        HStack(spacing: 16) {
+            if let r = s["ring"].text {
+                ZStack {
+                    Circle().stroke(Color.fill, lineWidth: 6)
+                    Circle().trim(from: 0, to: min(1, (r.figure ?? 0) / 100)).stroke(Color.brand, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Text(r).font(face(.subheadline, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(8)
+                }.frame(width: 58, height: 58)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                if let icon = s["i"].text { Tile(icon: icon, color: .tile([0, 3, 1, 2][i % 4], s["tone"].s)).padding(.bottom, 2) }
+                Text(s["l"].s).font(face(.footnote)).foregroundStyle(.secondary)
+                figure(s)
+                if let g = s["go"].text { if g != s["v"].s, g.figure == nil || g.figure != s["v"].s.figure { Go(text: g).padding(.top, 2) } } else if let n = s["n"].text, !s["ring"].has {
+                    if s["u"].has { Go(text: n, quiet: true) } else { Text(n).font(face(.footnote)).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .multilineTextAlignment(.leading).padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: s["ring"].has ? .leading : .topLeading)
         .background(card ? Color.fill : .card, in: .rect(cornerRadius: card ? 18 : 26, style: .continuous))
     }
 }
@@ -582,15 +721,16 @@ struct Tabs: View {
                             withAnimation(.snappy(duration: 0.25)) { chosen = i }
                             items[i]["u"].text.map(desk.turn)
                         } label: {
-                            HStack(spacing: 6) {
-                                Text(items[i]["l"].s).font(face(.subheadline, on ? .semibold : .regular)).lineLimit(1)
-                                if let c = items[i]["c"].text { Text(c).font(face(.footnote, .semibold)).foregroundStyle(.secondary) }
-                            }.padding(.horizontal, 14).frame(height: 36)
+                            HStack(spacing: 7) {
+                                if let g = items[i]["i"].text { Glyph(name: g, size: 18) }
+                                Text(items[i]["l"].s.replacing(#/^(\d+)(?=\p{L})/#) { "\($0.1). " }).font(face(.subheadline, on ? .semibold : .regular)).lineLimit(1)
+                                if let c = items[i]["c"].text { Text(c).font(face(.footnote, .semibold)).padding(.horizontal, 7).padding(.vertical, 2).background(Color.primary.opacity(0.12), in: .capsule) }
+                            }.padding(.horizontal, 14).frame(height: 40)
                                 .background { if on { Capsule().fill(Color.pair(0xFFFFFF, 0x636366)).shadow(color: .black.opacity(0.12), radius: 4, y: 2) } }
                         }.buttonStyle(Press()).id(i).accessibilityAddTraits(on ? .isSelected : [])
                     }
-                }.padding(3).background(Color.fill, in: .capsule)
-            }.scrollIndicators(.hidden).scrollClipDisabled()
+                }.padding(3)
+            }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal).background(Color.fill, in: .capsule).clipShape(.capsule)
                 .onAppear { if let on = items.firstIndex(where: { $0["on"].on }) { reader.scrollTo(on, anchor: .center) } }
         }.onChange(of: items.map { $0["on"].on }) { chosen = nil }
     }

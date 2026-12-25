@@ -26,7 +26,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         // The menus' script runs in the app's own world: scripts of the page can neither see nor call it.
         set.userContentController.add(ears, contentWorld: .defaultClient, name: "rbcs")
         set.userContentController.add(ears, contentWorld: .page, name: "rbcsPrint")
-        set.userContentController.addUserScript(WKUserScript(source: Self.script("page"), injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
+        set.userContentController.addUserScript(WKUserScript(source: Self.look + Self.script("page"), injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
         set.userContentController.addUserScript(WKUserScript(source: Self.script("print"), injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         let page = WKWebView(frame: .zero, configuration: set)
         page.navigationDelegate = self
@@ -40,6 +40,13 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         view = page
         let start = start
         Task { await Site.shared.toWeb(); load(start) }
+    }
+
+    /// The website's pages in here get the same iPhone look as the app's own screens.
+    private static var look: String {
+        let css = Bundle.main.url(forResource: "web", withExtension: "css").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        let words = (try? JSONEncoder().encode(css)).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
+        return "window.rbcsLook = \(words);\n"
     }
 
     private static func script(_ name: String) -> String {
@@ -229,7 +236,7 @@ struct WebScreen: View {
     @MainActor final class Holder { weak var web: WebController?; var busy = false }
 
     var body: some View {
-        Sheet(path: path, holder: page) { to in if !whole { follow(to) } }.ignoresSafeArea()
+        Sheet(path: path, holder: page) { to in if !whole { follow(to) } }.ignoresSafeArea().edgesFaded(!whole && !print)
             .toolbar { if print { ToolbarItem(placement: .topBarTrailing) { Button(say("Print", "ছাপান"), systemImage: "printer") { page.web?.printPage("RBCS") } } } }
     }
 

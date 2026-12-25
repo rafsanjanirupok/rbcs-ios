@@ -30,12 +30,22 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $model.place) {
-            Tab(say("Home", "হোম"), systemImage: "house.fill", value: Place.home) { stack(.home) { PageScreen(path: model.home, root: true).id(model.home) } }
-            Tab(say("Work", "কাজ"), systemImage: "square.grid.2x2.fill", value: Place.work) { stack(.work) { PageScreen(path: "/work", root: true) } }
-            Tab(say("Inbox", "ইনবক্স"), systemImage: "tray.fill", value: Place.inbox) { stack(.inbox) { PageScreen(path: "/inbox", root: true) } }.badge(model.unread)
-            Tab(say("Scan", "স্ক্যান"), systemImage: "barcode.viewfinder", value: Place.scan) { stack(.scan) { ScanScreen(live: model.place == .scan) } }
-            Tab(say("Menu", "মেনু"), systemImage: "line.3.horizontal", value: Place.menu) { stack(.menu) { MenuScreen() } }
+            Tab(value: Place.home) { stack(.home) { PageScreen(path: model.home, root: true).id(model.home) } } label: { mark("Home", "হোম", "grid", "square.grid.2x2") }
+            Tab(value: Place.work) { stack(.work) { PageScreen(path: "/work", root: true) } } label: { mark("Work", "কাজ", "sacks", "shippingbox") }
+            Tab(value: Place.inbox) { stack(.inbox) { PageScreen(path: "/inbox", root: true) } } label: { mark("Inbox", "ইনবক্স", "bell", "bell") }.badge(waiting)
+            Tab(value: Place.scan) { stack(.scan) { ScanScreen(live: model.place == .scan) } } label: { mark("Scan", "স্ক্যান", "scan", "barcode.viewfinder") }
+            Tab(value: Place.menu) { stack(.menu) { MenuScreen() } } label: { mark("Menu", "মেনু", "list", "list.bullet") }
         }.tabBarMinimizeBehavior(.never) // the menu is always in reach
+    }
+
+    /// The website's own drawing with its name below.
+    private func mark(_ english: String, _ bengali: String, _ drawing: String, _ symbol: String) -> some View {
+        Label { Text(say(english, bengali)) } icon: { if let image = Glyphs.image(drawing) { Image(uiImage: image) } else { Image(systemName: symbol) } }
+    }
+
+    private var waiting: Text? {
+        guard model.unread > 0 else { return nil }
+        return Text(min(model.unread, 99).formatted(.number.locale(Locale(identifier: Words.bangla ? "bn_BD@numbers=beng" : "en"))) + (model.unread > 99 ? "+" : ""))
     }
 
     private var wide: some View {
@@ -95,6 +105,18 @@ struct ToastView: View {
                 }
             }
         }.animation(.snappy(duration: 0.35), value: model.toast)
+    }
+}
+
+extension View {
+    /// The page fades away below the status bar and the floating glass, so that its words never run through them.
+    func edgesFaded(_ on: Bool = true) -> some View {
+        overlay(alignment: .top) {
+            if on { Color.clear.frame(height: 10).background(LinearGradient(stops: [.init(color: .ground, location: 0.45), .init(color: .ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom), ignoresSafeAreaEdges: .top).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .overlay(alignment: .bottom) {
+            if on { Color.clear.frame(height: 10).background(LinearGradient(colors: [.ground.opacity(0), .ground.opacity(0.85)], startPoint: .top, endPoint: .bottom), ignoresSafeAreaEdges: .bottom).allowsHitTesting(false).accessibilityHidden(true) }
+        }
     }
 }
 
@@ -161,7 +183,7 @@ struct PageScreen: View {
                 }.padding(.top, 80)
             } else if slow { ProgressView().controlSize(.large).padding(.top, 140).frame(maxWidth: .infinity) }
         }
-        .scrollPosition($spot).scrollDismissesKeyboard(.interactively)
+        .edgesFaded().scrollPosition($spot).scrollDismissesKeyboard(.interactively)
         .refreshable { await load() }
         .overlay(alignment: .top) { if slow, desk.page != nil { ProgressView().padding(12).glassEffect(in: .circle).padding(.top, 8).transition(.opacity) } }
         .animation(.smooth(duration: 0.2), value: slow)
@@ -228,8 +250,8 @@ struct Bars: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-        ToolbarItem(placement: root ? .topBarLeading : .topBarTrailing) { if root { season } else { menuButtons } }
-        if root { ToolbarItem(placement: .topBarTrailing) { menuButtons } }
+        ToolbarItem(placement: .topBarLeading) { season } // beside the back button, where there is one
+        ToolbarItem(placement: .topBarTrailing) { menuButtons }
     }
 
     private var season: some View {
@@ -240,10 +262,17 @@ struct Bars: ToolbarContent {
         } label: {
             HStack(spacing: 7) {
                 Text(model.unit).font(.footnote.weight(.bold)).foregroundStyle(Color.brand).padding(.horizontal, 8).padding(.vertical, 4).background(Color.fill, in: .capsule)
-                Text(model.season).font(face(.subheadline, .semibold)).foregroundStyle(Color.primary).lineLimit(1).truncationMode(.tail).frame(maxWidth: width == .compact ? 118 : 260, alignment: .leading)
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-            }.padding(.horizontal, 4)
+                if room > 30 { Text(model.season).font(face(.subheadline)).foregroundStyle(Color.primary).lineLimit(1).truncationMode(.tail).frame(maxWidth: room, alignment: .leading) }
+                Circle().fill(Color.brand).frame(width: 8, height: 8)
+            }.padding(.horizontal, 3)
         }.accessibilityLabel(say("Cold storage and season", "হিমাগার ও মৌসুম") + ": \(model.unit), \(model.season)")
+    }
+
+    /// What the season's name may take, so that the pieces beside it never have to fold away.
+    private var room: CGFloat {
+        guard width == .compact else { return 260 }
+        let all = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.bounds.width ?? 390
+        return min(root ? 150 : 90, all - (root ? 300 : 352))
     }
 
     private func choices(_ all: [J], _ field: String) -> some View {
@@ -259,12 +288,12 @@ struct Bars: ToolbarContent {
 
     /// One piece of glass, as Apple groups its own buttons.
     private var menuButtons: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 13) {
             Button { scanning = true } label: { Image(systemName: "barcode.viewfinder") }.accessibilityLabel(say("Scan", "স্ক্যান"))
             Button { theme = scheme == .dark ? "light" : "dark" } label: { Image(systemName: scheme == .dark ? "sun.max.fill" : "moon.fill").contentTransition(.symbolEffect(.replace)) }.accessibilityLabel(say("Light or dark", "আলো বা অন্ধকার"))
             Menu { account } label: { Image(systemName: "person.crop.circle.fill") }.accessibilityLabel(say("Account", "অ্যাকাউন্ট"))
         }
-        .font(.body).foregroundStyle(Color.primary).padding(.horizontal, 6)
+        .font(.body).foregroundStyle(Color.primary).padding(.horizontal, 4)
         .sheet(isPresented: $scanning) { ScanSheet(target: "/", fill: nil) }
         .sheet(isPresented: $settings) { SettingsView().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
     }
@@ -297,7 +326,7 @@ struct MenuScreen: View {
         ScrollView {
             LazyVStack(spacing: 12) { if look.isEmpty { groups } else { hits(look) } }.padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: 700).frame(maxWidth: .infinity)
         }
-        .background(Color.ground).scrollDismissesKeyboard(.immediately)
+        .edgesFaded(!side).background(Color.ground).scrollDismissesKeyboard(.immediately)
         .searchable(text: $words, placement: side ? .sidebar : .navigationBarDrawer(displayMode: .always), prompt: say("Find anything in the menu", "মেনুতে যা দরকার খুঁজুন"))
         .navigationTitle(say("Menu", "মেনু")).navigationBarTitleDisplayMode(side ? .inline : .large)
         .toolbar { if !side { Bars() } }

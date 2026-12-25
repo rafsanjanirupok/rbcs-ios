@@ -17,6 +17,7 @@
   }`;
   // A constructed sheet is allowed by the site's "styles only from this site" rule; an injected <style> is not.
   try { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; } catch {}
+  try { const look = new CSSStyleSheet(); look.replaceSync(window.rbcsLook || ''); document.adoptedStyleSheets = [...document.adoptedStyleSheets, look]; } catch {}
   root.classList.add('rb-app');
 
   const one = (s, from = document) => from.querySelector(s);

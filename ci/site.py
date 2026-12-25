@@ -20,9 +20,9 @@ menu = [("Home", "হোম", "home", "layers", [("/dashboard", "এক নজ�
         ("Billing", "বিল ও আদায়", "billing", "wallet", [("/customers", "গ্রাহক", "Customers"), ("/invoices", "বিলের খাতা", "Bills")]),
         ("Power", "বিদ্যুৎ ও জ্বালানি", "energy", "bolt", [("/meter-readings", "মিটার রিডিং", "Meter readings")]),
         ("Reports", "প্রতিবেদন", "reports", "chart", [("/daily-report", "দৈনিক প্রতিবেদন", "Daily report")])]
-shell = {"name": "নমুনা মালিক", "company": "নমুনা হিমাগার", "unit": {"id": 1, "code": "CS-1"}, "season": {"id": 1, "title": "নমুনা মৌসুম ২০২৬"},
+shell = {"name": "নমুনা মালিক", "company": "নমুনা হিমাগার", "unit": {"id": 1, "code": "CS-1"}, "season": {"id": 1, "title": "নমুনা মৌসুম ২০২৬ · আলু সংরক্ষণের পুরো বছর"},
          "units": [{"id": 1, "title": "নমুনা হিমাগার", "detail": "CS-1", "on": True}],
-         "seasons": [{"id": 1, "title": "নমুনা মৌসুম ২০২৬", "detail": "২০২৬", "on": True}, {"id": 2, "title": "নমুনা মৌসুম ২০২৫", "detail": "২০২৫", "on": False}], "home": "/dashboard",
+         "seasons": [{"id": 1, "title": "নমুনা মৌসুম ২০২৬ · আলু সংরক্ষণের পুরো বছর", "detail": "২০২৬", "on": True}, {"id": 2, "title": "নমুনা মৌসুম ২০২৫", "detail": "২০২৫", "on": False}], "home": "/dashboard",
          "groups": [{"id": g, "title": t, "area": a, "icon": i, "items": [{"path": p, "title": n, "icon": i, "find": n + " " + e + " " + t} for p, n, e in items]} for g, t, a, i, items in menu], "icons": icons}
 who = ["নমুনা ট্রেডার্স", "উদাহরণ এন্টারপ্রাইজ", "পরীক্ষা বীজ ভাণ্ডার", "প্রশিক্ষণ কৃষি ঘর"]
 
@@ -85,7 +85,7 @@ class Site(BaseHTTPRequestHandler):
     def page(self, n, flash=()):
         u = urlsplit(self.path)
         title, blocks = pages(u.path, parse_qs(u.query), n)
-        out = {"v": 2, "title": title, "path": "/dashboard" if u.path == "/" else self.path, "lang": "bn", "scope": "demo", "revision": f"r{n}", "unread": 3, "flash": list(flash), "blocks": blocks, "shellHash": "demo", "csrf": "x"}
+        out = {"v": 2, "title": title, "path": "/dashboard" if u.path == "/" else self.path, "lang": "bn", "scope": "demo", "revision": f"r{n}", "unread": 120, "flash": list(flash), "blocks": blocks, "shellHash": "demo", "csrf": "x"}
         if self.headers.get("X-RBCS-Shell") != "demo": out["shell"] = shell
         self.answer(json.dumps(out), "application/json")
     def do_POST(self):

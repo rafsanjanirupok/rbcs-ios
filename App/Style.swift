@@ -43,7 +43,23 @@ extension Color {
     static func learn(_ icons: J) {
         for (name, svg) in icons.map where paths[name] == nil { paths[name] = Drawing.path(svg.s) }
     }
-    static func path(_ name: String) -> Path? { paths[name] }
+    static func path(_ name: String) -> Path? { paths[name] ?? (name == "scan" ? scan : nil) }
+
+    /// The scan sign stands in the website's bar only, so it is not among the drawings that are sent.
+    private static let scan = Drawing.path(#"<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M7 7v10M10 7v10M14 7v10M17 7v10M3 12h18"/>"#)
+    private static var images: [String: UIImage] = [:]
+    /// As a picture, for Apple's tab bar.
+    static func image(_ name: String) -> UIImage? {
+        if let ready = images[name] { return ready }
+        guard let path = path(name) else { return nil }
+        let size: CGFloat = 26, line = UIBezierPath(cgPath: path.applying(CGAffineTransform(scaleX: size / 24, y: size / 24)).cgPath)
+        line.lineWidth = 1.9
+        line.lineCapStyle = .round
+        line.lineJoinStyle = .round
+        let image = UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in UIColor.black.setStroke(); line.stroke() }.withRenderingMode(.alwaysTemplate)
+        images[name] = image
+        return image
+    }
 }
 
 struct Glyph: View {
@@ -170,7 +186,7 @@ struct Pill: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(face(big ? .body : .subheadline, .semibold)).multilineTextAlignment(.center)
-            .padding(.horizontal, 16).frame(minHeight: big ? 50 : 38)
+            .padding(.horizontal, 16).frame(maxWidth: big ? .infinity : nil, minHeight: big ? 50 : 38)
             .foregroundStyle(danger ? Color.bad : main ? .onBrand : .brand)
             .background(main && !danger ? Color.brand : .fill, in: .capsule).contentShape(.capsule)
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1).scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -181,21 +197,36 @@ struct Pill: ButtonStyle {
 /// Lines of pieces that wrap like words.
 struct Flow: Layout {
     var gap: CGFloat = 8
+    /// Each line is stretched to the full width.
+    var fill = false
+    /// Pieces of unlike height stand on one middle line.
+    var middle = false
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { set(proposal.width ?? .infinity, subviews).0 }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (v, p) in zip(subviews, set(b.width, subviews).1) { v.place(at: CGPoint(x: b.minX + p.minX, y: b.minY + p.minY), proposal: ProposedViewSize(p.size)) }
     }
     private func set(_ width: CGFloat, _ views: Subviews) -> (CGSize, [CGRect]) {
-        var out: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, high: CGFloat = 0, wide: CGFloat = 0
+        var out: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, high: CGFloat = 0, wide: CGFloat = 0, first = 0
+        func end() {
+            let more = fill && width.isFinite ? max(0, width - (x - gap)) / CGFloat(max(1, out.count - first)) : 0
+            for i in first..<out.count {
+                out[i].origin.x += more * CGFloat(i - first)
+                out[i].size.width += more
+                if middle { out[i].origin.y += (high - out[i].height) / 2 }
+            }
+            if more > 0 { wide = width }
+            first = out.count
+        }
         for v in views {
             var s = v.sizeThatFits(.unspecified)
             if s.width > width { s = v.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
-            if x > 0, x + s.width > width { x = 0; y += high + gap; high = 0 }
+            if x > 0, x + s.width > width { end(); x = 0; y += high + gap; high = 0 }
             out.append(CGRect(origin: CGPoint(x: x, y: y), size: s))
             x += s.width + gap
             high = max(high, s.height)
             wide = max(wide, x - gap)
         }
+        end()
         return (CGSize(width: wide, height: y + high), out)
     }
 }
