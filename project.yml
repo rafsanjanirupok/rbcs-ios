@@ -3,6 +3,10 @@ options:
   bundleIdPrefix: com.rafsanjanirupok
   deploymentTarget: { iOS: "26.0" }
   createIntermediateGroups: true
+schemes:
+  Look:
+    build: { targets: { RBCS: all, Look: [test] } }
+    test: { targets: [Look], config: Debug }
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -62,3 +66,14 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+  # Pictures on GitHub's simulators; no part of the IPA.
+  Look:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ci/Look.swift]
+    dependencies: [{ target: RBCS }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rafsanjanirupok.rbcs.look
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: RBCS

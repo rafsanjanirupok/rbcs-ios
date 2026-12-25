@@ -127,7 +127,12 @@ import WebKit
         do { _ = try Activity.request(attributes: YardAttributes(), content: content) } catch { problem = error.localizedDescription }
     }
 
-    private func end() async { for activity in Activity<YardAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) } }
+    private func end() async {
+        #if DEBUG
+        if Demo.on { return }
+        #endif
+        for activity in Activity<YardAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
 
     // MARK: Alerts
 

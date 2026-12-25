@@ -5,40 +5,32 @@ permissions:
   contents: read
 jobs:
   look:
-    strategy:
-      fail-fast: false
-      matrix:
-        device: ["iPhone.*Duo", "iPhone .* Pro$", "iPad Pro 13"]
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: Look
         run: |
-          set -uo pipefail
-          brew install xcodegen > brew.log 2>&1 && xcodegen generate
-          xcrun simctl list devices available | grep -E "^--|iPhone|iPad"
-          ID=$(xcrun simctl list devices available | grep -E "$(echo '${{ matrix.device }}' | sed 's/\$$/ \\(/')" | tail -1 | grep -oE '[0-9A-F-]{36}')
-          echo "device $ID"; test -n "$ID" || exit 1
-          xcrun simctl boot "$ID" &
-          xcodebuild -project RBCS.xcodeproj -scheme RBCS -configuration Debug -sdk iphonesimulator -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep error: build.log | sort -u | head; exit 1; }
-          wait; xcrun simctl bootstatus "$ID"
-          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/RBCS.app
-          mkdir -p shots; B=com.rafsanjanirupok.rbcs
-          shot() { xcrun simctl io "$ID" screenshot "shots/$1.png" > /dev/null 2>&1; }
-          xcrun simctl launch "$ID" $B; sleep 20; shot 1-login; xcrun simctl terminate "$ID" $B
-          export SIMCTL_CHILD_RBCS_DEMO="$(cat ci/demo.json)"
-          xcrun simctl launch --stderr="$PWD/shots/out.txt" "$ID" $B; sleep 18; shot 2-shell
-          xcrun simctl launch "$ID" com.apple.Preferences; sleep 15; shot 3-island
-          open -a Simulator; sleep 8
-          lock() { osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to click menu item "Lock" of menu "Device" of menu bar 1'; }
-          lock; sleep 3; lock; sleep 6; shot 3-lock
-          xcrun simctl terminate "$ID" $B
-          SIMCTL_CHILD_RBCS_SHEET=1 xcrun simctl launch "$ID" $B; sleep 16; shot 4-settings; xcrun simctl terminate "$ID" $B
-          SIMCTL_CHILD_RBCS_MENU=1 xcrun simctl launch "$ID" $B; sleep 16; shot 5-menu
-          cat shots/out.txt; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rbcs || echo "no crash reports"; ls shots
+          set +e
+          brew install xcodegen > brew.log 2>&1; xcodegen generate
+          xcodebuild build-for-testing -project RBCS.xcodeproj -scheme Look -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep error: build.log | sort -u | head -20; tail -5 build.log; exit 1; }
+          export TEST_RUNNER_DEMO="$(cat ci/demo.json)"
+          one() { # <folder> <device>
+            ID=$(xcrun simctl list devices available | grep -E "$2 \(" | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
+            mkdir -p "shots/$1"; export TEST_RUNNER_SHOTS="$PWD/shots/$1"
+            echo "== $1 $ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null
+            xcodebuild test-without-building -project RBCS.xcodeproj -scheme Look -destination "id=$ID" -derivedDataPath build > "shots/$1/test.txt" 2>&1
+            grep -E "error:|Executed|passed|failed" "shots/$1/test.txt" | sort -u | head
+            xcrun simctl spawn "$ID" log show --last 10m --predicate 'eventMessage CONTAINS "DEMO "' --style compact | grep -o 'DEMO .*' | tee "shots/$1/out.txt"
+            xcrun simctl shutdown "$ID"
+          }
+          one duo 'iPhone Duo'
+          one phone 'iPhone [0-9]+ Pro'
+          one ipad 'iPad Pro 13-inch.*'
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rbcs || echo "no crash reports"
+          ls shots/*
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-${{ strategy.job-index }}", path: shots, retention-days: 3 }
+        with: { name: shots, path: shots, retention-days: 3 }
