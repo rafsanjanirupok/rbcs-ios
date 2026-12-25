@@ -5,10 +5,18 @@ permissions:
   contents: read
 jobs:
   look:
-    runs-on: xcode-27
+    # Different queues, since the newest Macs are few.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: xcode-27, xcode: Xcode_27.2, devices: phone duo ipad, name: shots-27 }
+          - { on: macos-latest, xcode: Xcode_26.6, devices: phone ipad, name: shots-26 }
+          - { on: macos-26-intel, xcode: Xcode_26.6, devices: phone, name: shots-intel }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 50
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - name: Look
@@ -28,11 +36,11 @@ jobs:
             kill $SITE; grep insets "shots/$1/out.txt"; python3 ci/times.py "shots/$1/site.txt" "shots/$1/out.txt" | tee "shots/$1/times.txt"
             xcrun simctl shutdown "$ID"
           }
-          one phone 'iPhone [0-9]+ Pro'
-          one duo 'iPhone Duo'
-          one ipad 'iPad Pro 13-inch.*'
+          for d in ${{ matrix.devices }}; do
+            case $d in phone) one phone 'iPhone [0-9]+ Pro';; duo) one duo 'iPhone Duo';; ipad) one ipad 'iPad Pro 13-inch.*';; esac
+          done
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rbcs || echo "no crash reports"
           ls shots/*
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots, path: shots, retention-days: 3 }
+        with: { name: "${{ matrix.name }}", path: shots, retention-days: 3 }
