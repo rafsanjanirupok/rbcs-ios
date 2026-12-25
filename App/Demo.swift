@@ -15,7 +15,12 @@ import UIKit
             if set["RBCS_MENU"] != nil { shell.selectedTab = shell.tab(forIdentifier: "#menu") }
             let state = YardAttributes.ContentState(yard: .init(inside: 14, waiting: 6, working: 5, ready: 3), sacks: .init(received: 1250, released: 480, stock: 123456),
                 plate: "বগুড়া ট ১১-০০০১", state: "আলু নামানো চলছে", since: .now - 4000, updated: .now, bangla: true, unit: "CS-1")
-            do { print("DEMO activity", try Activity.request(attributes: YardAttributes(), content: .init(state: state, staleDate: nil)).id) } catch { print("DEMO activity failed", error) }
+            func tell(_ text: String) { FileHandle.standardError.write(Data(("DEMO " + text + "\n").utf8)) }
+            tell("allowed \(ActivityAuthorizationInfo().areActivitiesEnabled)")
+            do {
+                let activity = try Activity.request(attributes: YardAttributes(), content: .init(state: state, staleDate: nil))
+                for await now in activity.activityStateUpdates { tell("activity \(now)") }
+            } catch { tell("activity failed \(error)") }
         }
     }
 }

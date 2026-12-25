@@ -3,6 +3,7 @@ name: ipa
 on:
   push:
     branches: [main]
+    paths-ignore: [ci/**, .github/workflows/look.yml]
 permissions:
   contents: read
 jobs:

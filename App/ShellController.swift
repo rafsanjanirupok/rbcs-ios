@@ -9,7 +9,6 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
     private var built: Page.Menus?
     private var shown = false
     private var modal = false
-    private var pageColour: NSKeyValueObservation?
     private var cover: UIView?
     private lazy var menuPage = HostController(shell: self)
     private lazy var menuList = MenuController(shell: self)
@@ -70,16 +69,14 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
         web.view.overrideUserInterfaceStyle = view.window?.traitCollection.userInterfaceStyle ?? .unspecified
     }
 
-    fileprivate func watchColour() {
-        guard pageColour == nil, let page = web.webView else { return }
-        pageColour = page.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] page, _ in
-            MainActor.assumeIsolated {
-                guard let self, let colour = page.underPageBackgroundColor else { return }
-                self.view.backgroundColor = colour
-                self.web.parent?.view.backgroundColor = colour
-                self.web.setStatusBarStyle(colour.isDark ? .lightContent : .darkContent)
-            }
-        }
+    /// The page's own colour runs on under the glass bars, and the clock stays readable on it.
+    private func paint(_ page: Page) {
+        let g = page.ground ?? []
+        let colour = g.count == 3 ? UIColor(red: CGFloat(g[0]) / 255, green: CGFloat(g[1]) / 255, blue: CGFloat(g[2]) / 255, alpha: 1) : page.dark ? .black : .white
+        view.backgroundColor = colour
+        web.parent?.view.backgroundColor = colour
+        web.webView?.underPageBackgroundColor = colour
+        web.setStatusBarStyle(colour.isDark ? .lightContent : .darkContent)
     }
 
     override var childForStatusBarStyle: UIViewController? { web }
@@ -90,6 +87,7 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
         let first = page?.menus == nil
         page = next
         overrideUserInterfaceStyle = next.dark ? .dark : .light
+        paint(next)
         guard let menus = next.menus else { return setShown(false) }
         if built.map({ !$0.sameTabs(as: menus) }) ?? true { build(menus) }
         built = menus
@@ -112,8 +110,8 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate {
         guard shown != value else { return }
         shown = value
         web.navigationController?.setNavigationBarHidden(!value, animated: false)
-        // Open from the start on a wide window; on a narrower one it would lie over the page.
-        sidebar.isHidden = !value || view.bounds.width < 1000
+        // Open from the start on a wide window; on a narrower or upright one it would lie over the page.
+        sidebar.isHidden = !value || view.bounds.width < 1000 || view.bounds.width < view.bounds.height
         setTabBarHidden(!value || modal, animated: false)
     }
 
@@ -247,7 +245,6 @@ final class HostController: UIViewController {
         web.didMove(toParent: self)
         setContentScrollView(web.webView?.scrollView)
         view.backgroundColor = shell.view.backgroundColor
-        shell.watchColour()
         shell.adopted(by: self)
         shell.setNeedsStatusBarAppearanceUpdate()
     }

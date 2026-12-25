@@ -45,9 +45,18 @@
     }));
   }
 
+  // What lies behind the page, so the app can carry it on under its glass bars.
+  function ground() {
+    for (const node of [document.body, root]) {
+      const m = getComputedStyle(node).backgroundColor.match(/^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/);
+      if (m && (m[4] === undefined || +m[4] > 0.9)) return [+m[1], +m[2], +m[3]];
+    }
+    return null;
+  }
+
   function read() {
     const nav = one('#sidebar-navigation'), phone = one('.phone-navigation');
-    const base = { type: 'page', lang: root.lang === 'en' ? 'en' : 'bn', dark: root.dataset.theme === 'dark', path: location.pathname, title: text(one('main h1')) || document.title };
+    const base = { type: 'page', lang: root.lang === 'en' ? 'en' : 'bn', dark: root.dataset.theme === 'dark', ground: ground(), path: location.pathname, title: text(one('main h1')) || document.title };
     if (!nav || !phone || root.hasAttribute('data-print-view')) return { ...base, menus: null };
     const groups = all('.nav-group', nav).map(g => ({
       title: text(one('summary span', g)), items: all('a.nav-link', g).map(a => ({ path: short(a.href), title: text(one('span', a)) || text(a), symbol: symbol(short(a.href), g.dataset.area) }))

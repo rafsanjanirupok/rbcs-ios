@@ -31,6 +31,8 @@ struct Page: Decodable, Equatable {
     }
     let lang: String
     let dark: Bool
+    /// The colour behind the page: red, green, blue. Nil when the page names none.
+    let ground: [Int]?
     let path: String
     let title: String
     /// Nil on the sign-in and print pages.

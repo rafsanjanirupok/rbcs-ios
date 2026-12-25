@@ -30,9 +30,6 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         page.uiDelegate = self
         page.allowsBackForwardNavigationGestures = true
         page.scrollView.keyboardDismissMode = .interactive
-        page.isOpaque = false
-        page.backgroundColor = .clear
-        page.scrollView.backgroundColor = .clear
         let pull = UIRefreshControl()
         pull.addAction(UIAction { [weak page] _ in page?.reload() }, for: .valueChanged)
         page.scrollView.refreshControl = pull

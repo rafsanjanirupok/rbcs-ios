@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ["iPhone .* Pro$", "iPhone.*Duo", "iPad Pro 13"]
+        device: ["iPhone.*Duo", "iPhone .* Pro$", "iPad Pro 13"]
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -30,8 +30,12 @@ jobs:
           shot() { xcrun simctl io "$ID" screenshot "shots/$1.png" > /dev/null 2>&1; }
           xcrun simctl launch "$ID" $B; sleep 20; shot 1-login; xcrun simctl terminate "$ID" $B
           export SIMCTL_CHILD_RBCS_DEMO="$(cat ci/demo.json)"
-          xcrun simctl launch --stdout="$PWD/shots/out.txt" "$ID" $B; sleep 18; shot 2-shell
-          xcrun simctl launch "$ID" com.apple.Preferences; sleep 5; shot 3-island; xcrun simctl terminate "$ID" $B
+          xcrun simctl launch --stderr="$PWD/shots/out.txt" "$ID" $B; sleep 18; shot 2-shell
+          xcrun simctl launch "$ID" com.apple.Preferences; sleep 15; shot 3-island
+          open -a Simulator; sleep 8
+          lock() { osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to click menu item "Lock" of menu "Device" of menu bar 1'; }
+          lock; sleep 3; lock; sleep 6; shot 3-lock
+          xcrun simctl terminate "$ID" $B
           SIMCTL_CHILD_RBCS_SHEET=1 xcrun simctl launch "$ID" $B; sleep 16; shot 4-settings; xcrun simctl terminate "$ID" $B
           SIMCTL_CHILD_RBCS_MENU=1 xcrun simctl launch "$ID" $B; sleep 16; shot 5-menu
           cat shots/out.txt; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rbcs || echo "no crash reports"; ls shots
