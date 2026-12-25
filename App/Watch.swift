@@ -154,8 +154,10 @@ import WebKit
         }
         let wantsYard = live && kind != .sacks, wantsSacks = live && kind != .trucks
         var yard: Reader.Yard?, sacks: Reader.Sacks?
-        async let yardText = (wantsYard || alerts) && yardPage != nil ? load(yardPage!, asked) : nil
-        async let sacksText = wantsSacks && sacksPage ? load("/dashboard", asked) : nil
+        // Both pages at the same time.
+        let yardFrom = wantsYard || alerts ? yardPage : nil, sacksFrom = wantsSacks && sacksPage ? "/dashboard" : nil
+        async let yardText = load(yardFrom, asked)
+        async let sacksText = load(sacksFrom, asked)
         yard = await Self.parse(yardText, Reader.yard)
         guard scope == asked, !Task.isCancelled else { return false }
         if let yard { await tell(yard) } // before anything else: seconds count
@@ -187,8 +189,8 @@ import WebKit
         return await Task.detached(priority: .userInitiated) { read(html) }.value
     }
 
-    private func load(_ path: String, _ scope: String) async -> String? {
-        guard let (data, code) = await ask(URL(string: "\(Self.site)\(path)")!, scope), code == 200 else { return nil }
+    private func load(_ path: String?, _ scope: String) async -> String? {
+        guard let path, let (data, code) = await ask(URL(string: "\(Self.site)\(path)")!, scope), code == 200 else { return nil }
         return String(decoding: data, as: UTF8.self)
     }
 
