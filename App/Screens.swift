@@ -36,6 +36,15 @@ struct RootView: View {
             Tab(value: Place.scan) { stack(.scan) { ScanScreen(live: model.place == .scan) } } label: { mark("Scan", "স্ক্যান", "scan", "barcode.viewfinder") }
             Tab(value: Place.menu) { stack(.menu) { MenuScreen() } } label: { mark("Menu", "মেনু", "list", "list.bullet") }
         }.tabBarMinimizeBehavior(.never) // the menu is always in reach
+            .task(id: model.unread) { try? await Task.sleep(for: .milliseconds(50)); Self.green() }
+    }
+
+    /// The count of new messages is green, as on the website; Apple's is red unless each item is told otherwise.
+    private static func green() {
+        func look(_ view: UIView) {
+            if let bar = view as? UITabBar { bar.items?.forEach { $0.badgeColor = .brand } } else { view.subviews.forEach(look) }
+        }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.windows.forEach(look) }
     }
 
     /// The website's own drawing with its name below.
@@ -67,7 +76,7 @@ struct RootView: View {
 
     private func stack(_ place: Place, @ViewBuilder _ root: () -> some View) -> some View {
         NavigationStack(path: Binding { model.ways[place] ?? [] } set: { model.ways[place] = $0 }) {
-            root().navigationDestination(for: Route.self) { PageScreen(path: $0.path, title: $0.title) }
+            root().navigationDestination(for: Route.self) { PageScreen(path: $0.path, title: $0.title).id($0.path) }
         }
     }
 }
@@ -272,7 +281,7 @@ struct Bars: ToolbarContent {
     private var room: CGFloat {
         guard width == .compact else { return 260 }
         let all = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.bounds.width ?? 390
-        return min(root ? 150 : 90, all - (root ? 300 : 352))
+        return min(root ? 150 : 90, all - (root ? 278 : 330))
     }
 
     private func choices(_ all: [J], _ field: String) -> some View {

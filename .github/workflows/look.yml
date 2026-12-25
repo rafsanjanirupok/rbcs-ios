@@ -30,6 +30,7 @@ jobs:
             mkdir -p "shots/$1"; export TEST_RUNNER_SHOTS="$PWD/shots/$1"
             echo "== $1 $ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null
             python3 ci/site.py "shots/$1/site.txt" & SITE=$!
+            ( until PID=$(pgrep -f 'RBCS.app/RBCS$' | head -1) && [ -n "$PID" ]; do sleep 0.5; done; sleep 4; for i in 1 2 3; do sample "$PID" 2 -file "shots/$1/sample$i.txt" > /dev/null 2>&1; sleep 3; done ) & # where a slow start stands still
             xcodebuild test-without-building -project RBCS.xcodeproj -scheme Look -destination "id=$ID" -derivedDataPath build > "shots/$1/test.txt" 2>&1
             grep -E "error:|Executed|passed|failed" "shots/$1/test.txt" | sort -u | head
             kill $SITE; python3 ci/times.py "shots/$1/site.txt" "shots/$1/out.txt" | tee "shots/$1/times.txt"

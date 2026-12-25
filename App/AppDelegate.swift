@@ -11,10 +11,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         BanglaLabels.start()
-        // The names under the menu's drawings are as large as Bangla needs; the count of new messages is green, as on the website.
-        UITabBarItem.appearance().setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 12, weight: .medium).withKalpurush], for: .normal)
-        UITabBarItem.appearance().badgeColor = .brand
-        UITabBarItem.appearance().setBadgeTextAttributes([.font: UIFont.systemFont(ofSize: 12, weight: .semibold).withKalpurush, .foregroundColor: UIColor.pair(0xFFFFFF, 0x00210F)], for: .normal)
         UNUserNotificationCenter.current().delegate = self
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.check, using: nil) { task in
             Self.checkLater()

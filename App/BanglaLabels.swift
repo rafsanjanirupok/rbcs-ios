@@ -19,13 +19,18 @@ enum BanglaLabels {
     fileprivate static func has(_ text: String?) -> Bool { text?.unicodeScalars.contains { (0x0964...0x09FF).contains($0.value) } ?? false }
 }
 
+private extension UIFont {
+    /// Only the names in Apple's tab bar are 10 points; Kalpurush is drawn smaller than Apple's letters and needs more there.
+    var readable: UIFont { Words.bangla && pointSize == 10 ? withSize(12.5).withKalpurush : withKalpurush }
+}
+
 // After the swap each of these names calls Apple's own method.
 private extension UILabel {
-    @objc func rb_setFont(_ font: UIFont?) { rb_setFont(font?.withKalpurush) }
+    @objc func rb_setFont(_ font: UIFont?) { rb_setFont(font?.readable) }
 
     @objc func rb_setText(_ text: String?) {
         // A label that was never given a font still has Apple's.
-        if BanglaLabels.has(text), let now = font, now.withKalpurush !== now { rb_setFont(now.withKalpurush) }
+        if BanglaLabels.has(text), let now = font, now.readable !== now { rb_setFont(now.readable) }
         rb_setText(text)
     }
 
@@ -33,7 +38,7 @@ private extension UILabel {
         guard let text, BanglaLabels.has(text.string) else { return rb_setAttributedText(text) }
         let ours = NSMutableAttributedString(attributedString: text)
         ours.enumerateAttribute(.font, in: NSRange(location: 0, length: ours.length)) { value, range, _ in
-            if let font = (value as? UIFont) ?? self.font { ours.addAttribute(.font, value: font.withKalpurush, range: range) }
+            if let font = (value as? UIFont) ?? self.font { ours.addAttribute(.font, value: font.readable, range: range) }
         }
         rb_setAttributedText(ours)
     }
