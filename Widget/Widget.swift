@@ -13,7 +13,7 @@ private let leaf = Color(red: 0.42, green: 0.84, blue: 0.62)
 private extension YardAttributes.ContentState {
     func say(_ english: String, _ bengali: String) -> String { bangla ? bengali : english }
     func count(_ n: Int) -> String { n.formatted(.number.locale(locale)) }
-    var locale: Locale { Locale(identifier: bangla ? "bn_BD" : "en_IN") }
+    var locale: Locale { Locale(identifier: bangla ? "bn_BD@numbers=beng" : "en_IN") }
     var page: URL? { URL(string: yard != nil ? "rbcs://gate" : "rbcs://dashboard") }
 }
 
@@ -35,7 +35,7 @@ struct YardLiveActivity: Widget {
                     Label(now.unit, systemImage: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").font(.headline).foregroundStyle(leaf).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) { Refresh(now: now, old: context.isStale).padding(.trailing, 4) }
-                DynamicIslandExpandedRegion(.bottom) { Numbers(now: now).environment(\.locale, now.locale) }
+                DynamicIslandExpandedRegion(.bottom) { Numbers(now: now).padding(.horizontal, 8).environment(\.locale, now.locale) }
             } compactLeading: {
                 Image(systemName: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").foregroundStyle(leaf)
             } compactTrailing: {

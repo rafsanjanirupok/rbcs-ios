@@ -11,11 +11,13 @@ final class Look: XCTestCase {
 
     func testLook() throws {
         continueAfterFailure = true
-        app.launchEnvironment = ["RBCS_DEMO": ProcessInfo.processInfo.environment["DEMO"]!]
+        app.launchEnvironment = ["RBCS_DEMO": ProcessInfo.processInfo.environment["DEMO"]!, "RBCS_OUT": ProcessInfo.processInfo.environment["SHOTS"]! + "/out.txt"]
         app.launch()
         sleep(14)
         shot("1-page")
-        app.tabBars.buttons["মেনু"].firstMatch.tap()
+        let menu = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "মেনু")).allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(menu)
+        menu?.tap()
         sleep(2)
         shot("2-menu")
         XCUIDevice.shared.orientation = .landscapeLeft

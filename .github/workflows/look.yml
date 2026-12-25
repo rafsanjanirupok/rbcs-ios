@@ -23,12 +23,14 @@ jobs:
             echo "== $1 $ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" > /dev/null
             xcodebuild test-without-building -project RBCS.xcodeproj -scheme Look -destination "id=$ID" -derivedDataPath build > "shots/$1/test.txt" 2>&1
             grep -E "error:|Executed|passed|failed" "shots/$1/test.txt" | sort -u | head
-            xcrun simctl spawn "$ID" log show --last 10m --predicate 'eventMessage CONTAINS "DEMO "' --style compact | grep -o 'DEMO .*' | tee "shots/$1/out.txt"
+            cat "shots/$1/out.txt"
             xcrun simctl shutdown "$ID"
           }
+          { xcrun simctl help; xcrun simctl help io; xcrun simctl help ui; } 2>&1 | grep -iE 'fold|hinge|posture|display'
+          grep -rniE 'posture|hinge|foldable' "$DEVELOPER_DIR"/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework/Headers | head -20
           one duo 'iPhone Duo'
-          one phone 'iPhone [0-9]+ Pro'
           one ipad 'iPad Pro 13-inch.*'
+          one phone 'iPhone [0-9]+ Pro'
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rbcs || echo "no crash reports"
           ls shots/*
       - uses: actions/upload-artifact@v4
