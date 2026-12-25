@@ -43,7 +43,7 @@ struct YardLiveActivity: Widget {
                     Label(now.unit, systemImage: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").font(face(.headline, .semibold, isBangla(now.unit))).foregroundStyle(leaf).padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) { Refresh(now: now, old: context.isStale).padding(.trailing, 4) }
-                DynamicIslandExpandedRegion(.bottom) { Numbers(now: now).padding(.horizontal, 8).environment(\.locale, now.locale) }
+                DynamicIslandExpandedRegion(.bottom) { Numbers(now: now, tight: true).padding(.horizontal, 8).environment(\.locale, now.locale) }
             } compactLeading: {
                 Image(systemName: now.yard != nil ? "truck.box.fill" : "shippingbox.fill").foregroundStyle(leaf)
             } compactTrailing: {
@@ -91,8 +91,10 @@ private struct Refresh: View {
 
 private struct Numbers: View {
     let now: Now
+    /// The opened island is 160 points high at most and cuts off what stands below.
+    var tight = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: tight ? 3 : 8) {
             if let yard = now.yard {
                 HStack(spacing: 0) {
                     figure(yard.inside, now.say("Inside", "ভিতরে"), .primary)
@@ -102,7 +104,7 @@ private struct Numbers: View {
                 }
                 if let plate = now.plate, let since = now.since {
                     HStack(spacing: 6) {
-                        Text(plate).font(face(.subheadline, .semibold, isBangla(plate)))
+                        Text(plate).font(face(tight ? .footnote : .subheadline, .semibold, isBangla(plate)))
                         if let state = now.state { Text(state).foregroundStyle(.secondary) }
                         Spacer(minLength: 4)
                         // The system counts this by itself, so it runs without the app. After a day, days say more than hours.
@@ -111,7 +113,7 @@ private struct Numbers: View {
                         } else {
                             Text(since, style: .relative).multilineTextAlignment(.trailing).frame(maxWidth: 130, alignment: .trailing)
                         }
-                    }.font(face(.subheadline, .regular, now.bangla)).lineLimit(1).minimumScaleFactor(0.8)
+                    }.font(face(tight ? .footnote : .subheadline, .regular, now.bangla)).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             if let sacks = now.sacks {
@@ -127,7 +129,7 @@ private struct Numbers: View {
                         Label(now.count(sacks.released), systemImage: "arrow.up").foregroundStyle(.orange)
                         Spacer(minLength: 4)
                         Text("\(now.say("In store", "মজুত")) \(now.count(sacks.stock))").foregroundStyle(.secondary)
-                    }.font(face(.subheadline, .medium, now.bangla)).lineLimit(1).labelStyle(.titleAndIcon)
+                    }.font(face(tight ? .footnote : .subheadline, .medium, now.bangla)).lineLimit(1).labelStyle(.titleAndIcon)
                 }
             }
         }
@@ -135,7 +137,7 @@ private struct Numbers: View {
 
     private func figure(_ n: Int, _ name: String, _ colour: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(now.count(n)).font(face(.title1, .bold, now.bangla)).foregroundStyle(colour).contentTransition(.numericText())
+            Text(now.count(n)).font(face(tight ? .title2 : .title1, .bold, now.bangla)).foregroundStyle(colour).contentTransition(.numericText())
             Text(name).font(face(.caption1, .regular, now.bangla)).foregroundStyle(.secondary)
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
     }
