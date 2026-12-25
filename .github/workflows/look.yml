@@ -1,0 +1,40 @@
+# Opens the app on simulators and takes pictures. Started by hand; it makes nothing that is installed.
+name: look
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone .* Pro$", "iPhone.*Duo", "iPad Pro 13"]
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look
+        run: |
+          set -uo pipefail
+          brew install xcodegen > brew.log 2>&1 && xcodegen generate
+          xcrun simctl list devices available | grep -E "^--|iPhone|iPad"
+          ID=$(xcrun simctl list devices available | grep -E "$(echo '${{ matrix.device }}' | sed 's/\$$/ \\(/')" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "device $ID"; test -n "$ID" || exit 1
+          xcrun simctl boot "$ID" &
+          xcodebuild -project RBCS.xcodeproj -scheme RBCS -configuration Debug -sdk iphonesimulator -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep error: build.log | sort -u | head; exit 1; }
+          wait; xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/RBCS.app
+          mkdir -p shots; B=com.rafsanjanirupok.rbcs
+          shot() { xcrun simctl io "$ID" screenshot "shots/$1.png" > /dev/null 2>&1; }
+          xcrun simctl launch "$ID" $B; sleep 20; shot 1-login; xcrun simctl terminate "$ID" $B
+          export SIMCTL_CHILD_RBCS_DEMO="$(cat ci/demo.json)"
+          xcrun simctl launch --stdout="$PWD/shots/out.txt" "$ID" $B; sleep 18; shot 2-shell
+          xcrun simctl launch "$ID" com.apple.Preferences; sleep 5; shot 3-island; xcrun simctl terminate "$ID" $B
+          SIMCTL_CHILD_RBCS_SHEET=1 xcrun simctl launch "$ID" $B; sleep 16; shot 4-settings; xcrun simctl terminate "$ID" $B
+          SIMCTL_CHILD_RBCS_MENU=1 xcrun simctl launch "$ID" $B; sleep 16; shot 5-menu
+          cat shots/out.txt; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rbcs || echo "no crash reports"; ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ strategy.job-index }}", path: shots, retention-days: 3 }

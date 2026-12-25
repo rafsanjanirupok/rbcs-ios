@@ -47,6 +47,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         shell.web.start = Self.page(connectionOptions.urlContexts) ?? (connectionOptions.notificationResponse == nil ? "/" : "/gate")
         window?.rootViewController = shell
         window?.makeKeyAndVisible()
+        #if DEBUG
+        Demo.run(shell)
+        #endif
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
