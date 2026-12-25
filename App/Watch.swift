@@ -86,8 +86,8 @@ import WebKit
             while !Task.isCancelled {
                 Awake.shared.hold()
                 failures = await check() ? 0 : failures + 1
-                // Two seconds; slower while the website or the internet is away, so it is not hammered.
-                try? await Task.sleep(for: .seconds(failures == 0 ? 2 : min(30, 2 << min(failures, 4))))
+                // Two seconds; four while the website or the internet is away.
+                try? await Task.sleep(for: .seconds(failures == 0 ? 2 : 4))
             }
         }
     }
@@ -96,7 +96,12 @@ import WebKit
         guard live || alerts, let asked = scope else { return true }
         var address = URLComponents(string: "\(Self.site)/live-status")!
         address.queryItems = [URLQueryItem(name: "scope", value: asked)]
-        guard let (data, code) = await ask(address.url!, asked) else { return false }
+        guard let (data, code) = await ask(address.url!, asked) else {
+            #if DEBUG
+            Demo.tell("miss")
+            #endif
+            return false
+        }
         guard scope == asked else { return true }
         if code == 401 || code == 409 {
             // On the screen the page itself says so and the menus follow it.
@@ -206,6 +211,8 @@ import WebKit
         HTTPCookie.requestHeaderFields(with: cookies).forEach { request.setValue($1, forHTTPHeaderField: $0) }
         request.setValue("1", forHTTPHeaderField: "X-Coldstorage-Live")
         request.setValue(scope, forHTTPHeaderField: "X-Live-Scope")
+        // The small question must be answered soon, or it is asked again.
+        if url.path == "/live-status" { request.timeoutInterval = 6 }
         guard let (data, response) = try? await session.data(for: request), let code = (response as? HTTPURLResponse)?.statusCode else { return nil }
         return (data, code)
     }
